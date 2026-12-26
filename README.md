@@ -38,6 +38,14 @@ Year
 
 Tags and categories may become supporting metadata later, but they are not the primary navigation or V1 content model.
 
+### V1.1 — Photo Viewing Experience
+
+Open the homepage cover or a Selected Frames photograph to browse the featured
+pool. Archive photographs cycle in page order across months and years.
+Use ← / → or swipe horizontally to change photographs.
+Press Esc, select CLOSE, or tap the dark background to return to the same page and strip position. Automatic drift
+pauses during viewing and resumes after the usual idle delay.
+
 ## Architecture
 
 ```text

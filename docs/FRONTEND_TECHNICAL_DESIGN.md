@@ -492,7 +492,7 @@ PhotoCard (Server)
 
 - **Trigger 只做最小必要交互：** 接收点击、转发给 Provider；不包含图片渲染、不做 hover、不做数据获取
 - **PhotoCard / Timeline / Stream 保持 Server：** 不因点击行为把整段照片数据逻辑变成 Client Component；Trigger 是每张照片唯一的客户端 JS 成本（极薄）
-- **Provider 状态模型：** `open(photos, index)` 携带**当前所在列表**（Stream 或某个月份组），Previous/Next 在该列表内循环；`null` 时不渲染 Lightbox DOM，零运行时成本
+- **Provider 状态模型：** `open(photos, index)` 携带**当前所在列表**（Hero 与 Selected Frames 共用精选列表，Archive 按页面展示顺序跨月、跨年连续浏览，避免单张照片的月份无法切换），Previous/Next 在该列表内循环；`null` 时不渲染 Lightbox DOM，零运行时成本
 - 实现上 Trigger 也可渲染为卡片上方的透明 `<button>`（满足 §15 键盘可达与 focus 样式要求）
 
 ### 12.2 功能（对齐 PRD §11）

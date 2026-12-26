@@ -1,4 +1,5 @@
 import type { ArchiveYear as ArchiveYearData } from "@/types/archive";
+import LightboxProvider from "@/components/Lightbox/LightboxProvider";
 import ArchiveYear from "./ArchiveYear";
 import styles from "./Archive.module.css";
 
@@ -17,6 +18,10 @@ export default function ArchiveSection({
 }) {
   if (years.length === 0) return null;
 
+  const photos = years.flatMap((year) =>
+    year.months.flatMap((month) => month.photos),
+  );
+
   return (
     <section
       id="archive"
@@ -26,9 +31,11 @@ export default function ArchiveSection({
       <div className={styles.header}>
         <span>ARCHIVE BY TIME</span>
       </div>
-      {years.map((year) => (
-        <ArchiveYear key={year.year} year={year} />
-      ))}
+      <LightboxProvider photos={photos}>
+        {years.map((year) => (
+          <ArchiveYear key={year.year} year={year} />
+        ))}
+      </LightboxProvider>
     </section>
   );
 }

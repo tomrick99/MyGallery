@@ -39,16 +39,7 @@ export default function PhotoCard({
           unoptimized
           className={styles.image}
         />
-        <PhotoLightboxTrigger
-          photo={{
-            id: photo.id,
-            title: photo.title,
-            location: photo.location,
-            takenAt: photo.takenAt,
-            aspectRatio: photo.aspectRatio,
-            displayUrl: photo.image.displayUrl,
-          }}
-        />
+        <PhotoLightboxTrigger photo={photo} />
       </div>
       <figcaption className={styles.caption}>
         <span>{photoCaptionText(photo)}</span>

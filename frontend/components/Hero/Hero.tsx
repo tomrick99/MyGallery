@@ -1,3 +1,4 @@
+import PhotoLightboxTrigger from "@/components/Lightbox/PhotoLightboxTrigger";
 import Image from "next/image";
 import type { PhotoSummary } from "@/types/photo";
 import { photoAltText, photoCaptionText } from "@/lib/photos/display";
@@ -55,6 +56,7 @@ export default function Hero({
               sizes="(max-width: 860px) 100vw, 42vw"
               className={styles.image}
             />
+            <PhotoLightboxTrigger photo={heroPhoto} />
           </div>
           <figcaption className={styles.caption}>
             {photoCaptionText(heroPhoto)} · {heroPhoto.year}
