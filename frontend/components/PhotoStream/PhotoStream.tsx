@@ -29,6 +29,13 @@ export default function PhotoStream({ children }: { children: ReactNode }) {
 
     const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
     let idle = true;
+    // A modal makes the track inert, including when opened from the archive.
+    let modalOpen = false;
+    const onToggle = (event: Event) => {
+      if (!(event.target instanceof HTMLDialogElement)) return;
+      modalOpen = (event as ToggleEvent).newState === "open";
+      pauseDrift();
+    };
     let idleTimer: number | undefined;
 
     const pauseDrift = () => {
@@ -88,27 +95,44 @@ export default function PhotoStream({ children }: { children: ReactNode }) {
     };
 
     // Mouse-only drag; touch devices use native horizontal scrolling.
+    let pointerId: number | null = null;
     let dragging = false;
+    let dragStartY = 0;
     let dragStartX = 0;
     let dragStartScroll = 0;
 
     const onPointerDown = (event: PointerEvent) => {
-      if (event.pointerType !== "mouse") return;
-      dragging = true;
+      if (!event.isPrimary || event.button !== 0) return;
+      pointerId = event.pointerId;
+      dragging = false;
+      dragStartY = event.clientY;
       dragStartX = event.clientX;
       dragStartScroll = el.scrollLeft;
-      el.classList.add(styles.dragging);
+
       pauseDrift();
     };
     const onPointerMove = (event: PointerEvent) => {
-      if (!dragging) return;
+      if (event.pointerId !== pointerId) return;
+      if (!dragging) {
+        if (Math.hypot(event.clientX - dragStartX, event.clientY - dragStartY) <= 5) return;
+        dragging = true;
+        // Capture only after crossing the threshold, keeping taps on the button.
+        el.setPointerCapture(event.pointerId);
+        el.classList.add(styles.dragging);
+      }
+      if (event.pointerType !== "mouse") return;
       el.scrollLeft = dragStartScroll - (event.clientX - dragStartX);
     };
-    const onPointerUp = () => {
+    const onPointerUp = (event: PointerEvent) => {
+      if (event.pointerId !== pointerId) return;
+      pointerId = null;
+      pauseDrift();
       dragging = false;
       el.classList.remove(styles.dragging);
     };
 
+    document.addEventListener("beforetoggle", onToggle, true);
+    window.addEventListener("pointercancel", onPointerUp);
     el.addEventListener("wheel", onWheel, { passive: false });
     el.addEventListener("pointerdown", onPointerDown);
     window.addEventListener("pointermove", onPointerMove);
@@ -120,7 +144,7 @@ export default function PhotoStream({ children }: { children: ReactNode }) {
       // Skip drift when the content is not scrollable (e.g. a single photo
       // narrower than the viewport) so the accumulator stays sane.
       const scrollable = el.scrollWidth > el.clientWidth;
-      if (idle && !dragging && !motionQuery.matches && scrollable) {
+      if (idle && !modalOpen && pointerId === null && !motionQuery.matches && scrollable) {
         position += DRIFT_PX_PER_FRAME;
         if (copyWidth > 0 && position >= copyWidth) position -= copyWidth;
         el.scrollLeft = position;
@@ -136,6 +160,8 @@ export default function PhotoStream({ children }: { children: ReactNode }) {
       cancelAnimationFrame(frame);
       window.clearTimeout(idleTimer);
       resizeObserver.disconnect();
+      document.removeEventListener("beforetoggle", onToggle, true);
+      window.removeEventListener("pointercancel", onPointerUp);
       el.removeEventListener("wheel", onWheel);
       el.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("pointermove", onPointerMove);

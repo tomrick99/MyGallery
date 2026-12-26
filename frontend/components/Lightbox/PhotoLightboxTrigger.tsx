@@ -2,7 +2,7 @@
 
 import { useLightbox } from "./LightboxProvider";
 import { photoCaptionText } from "@/lib/photos/display";
-import type { LightboxPhoto } from "./types";
+import type { PhotoSummary } from "@/types/photo";
 import styles from "./Lightbox.module.css";
 
 /**
@@ -14,8 +14,10 @@ import styles from "./Lightbox.module.css";
  */
 export default function PhotoLightboxTrigger({
   photo,
+  duplicate = false,
 }: {
-  photo: LightboxPhoto;
+  photo: PhotoSummary;
+  duplicate?: boolean;
 }) {
   const open = useLightbox();
 
@@ -23,7 +25,8 @@ export default function PhotoLightboxTrigger({
     <button
       type="button"
       className={styles.trigger}
-      onClick={() => open(photo)}
+      tabIndex={duplicate ? -1 : 0}
+      onClick={(event) => open(photo.id, event.currentTarget)}
       aria-label={`View photograph: ${photoCaptionText(photo)}`}
     />
   );

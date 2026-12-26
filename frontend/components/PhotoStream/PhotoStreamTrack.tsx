@@ -1,3 +1,4 @@
+import PhotoLightboxTrigger from "@/components/Lightbox/PhotoLightboxTrigger";
 import Image from "next/image";
 import type { PhotoSummary } from "@/types/photo";
 import { photoAltText, photoCaptionText } from "@/lib/photos/display";
@@ -53,6 +54,7 @@ export default function PhotoStreamTrack({
                 loading={i < 3 ? "eager" : "lazy"}
                 className={styles.image}
               />
+              <PhotoLightboxTrigger photo={photo} duplicate={duplicate} />
             </div>
             <figcaption className={styles.caption}>{caption}</figcaption>
           </figure>

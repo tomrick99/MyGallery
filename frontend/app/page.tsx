@@ -24,11 +24,11 @@ export default async function HomePage() {
 
   return (
     <main>
-      <Hero featuredPhotos={featuredPhotos} />
-      <PhotoStreamSection photos={featuredPhotos} />
-      <LightboxProvider>
-        <ArchiveSection years={archiveYears} />
+      <LightboxProvider photos={featuredPhotos}>
+        <Hero featuredPhotos={featuredPhotos} />
+        <PhotoStreamSection photos={featuredPhotos} />
       </LightboxProvider>
+      <ArchiveSection years={archiveYears} />
     </main>
   );
 }
