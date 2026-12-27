@@ -21,6 +21,10 @@
 - 后端采用模块化单体，保持部署简单、模块边界清晰
 - V1 只建立 Photo 核心领域，不提前建立用户、标签、分类等实体
 
+V1.2 implementation note: the persisted scope now also includes `music_tracks`
+and a date-scoped `daily_soundtrack` override. Their schema and validation status
+are recorded in §17 and `docs/DATA_MODEL.md` §13.
+
 非目标：Microservices、Redis、Kafka、Kubernetes、GraphQL、Elasticsearch、CMS、复杂 OAuth。
 
 ---
@@ -207,9 +211,11 @@ Example list envelope:
 
 The frontend API adapter unwraps `items`; components continue to receive `PhotoSummary[]`. The archive response is the preferred source for homepage timeline rendering.
 
-### 6.2 Future admin and auth API
+### 6.2 Admin and auth API
 
-These endpoints are reserved for the future private admin UI; they are not part of the public navigation or current frontend scope.
+The session and photo endpoints below belong to the private admin UI. V1.2 also
+implements the admin music endpoints documented in §17. All admin operations
+remain behind the existing administrator session and CSRF policy.
 
 | Method and path | Purpose |
 |---|---|
@@ -533,4 +539,12 @@ target/
 testphoto/
 ```
 
-Existing `testphoto/` content is not deleted by this design step. Step 3B creates documentation only; backend scaffolding, database creation, Cloudinary configuration, deployment, frontend changes, and Step 4 implementation are explicitly deferred.
+Existing `testphoto/` content is not deleted by this design step. The sentence
+above records the original Step 3B boundary; V1.2 implementation status is
+documented in §17 and `docs/CHANGELOG.md`.
+
+## 17. V1.2 music implementation
+
+The music module is part of the Spring Boot modular monolith. `GET /api/v1/music/daily` returns an effective selection, its personal selection, and a playback URL, or `204` for an empty enabled library. The browser supplies its current and two prior local selections; no visitor identity is persisted. `GET /api/v1/admin/music/today`, `PUT /api/v1/admin/music/today/{id}`, and `DELETE /api/v1/admin/music/today` read, set, and clear a UTC-date override. Other `/api/v1/admin/music/**` routes list, upload, preview, edit, and delete tracks.
+
+Flyway V3 creates `music_tracks`; V4 creates `daily_soundtrack`, keyed by UTC play date and referencing an enabled, ready track. Local `memory` profile data is process-local. Under `postgres,cloudinary`, audio bytes are uploaded directly to Cloudinary's authenticated audio namespace and public playback uses a signed delivery URL. The configured upload preset must allow MP3/WAV and enforce the 20 MiB ceiling. These migrations and persistence queries have not yet been validated against a real PostgreSQL instance; local memory-profile tests do not establish production database behavior.

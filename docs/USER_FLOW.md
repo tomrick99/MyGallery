@@ -308,3 +308,11 @@ Continue
 - 用户不需要学习网站怎么使用
 - UI 应该尽可能退到背景
 - 照片始终是交互中心
+
+## 12. V1.2 Daily Soundtrack
+
+Public visitors receive a personal enabled recording for their local calendar day. Refreshes retain the same personal choice; up to two prior daily choices are stored locally and excluded when enough enabled tracks exist. This uses no account or identity data. A date-scoped admin soundtrack takes priority for playback without overwriting the personal choice. Restore random removes that day's global override.
+
+The small player is shared across public page navigation. Visitors can expand it, play or pause, and collapse it while playback continues. Browser autoplay restrictions are respected. Empty libraries and playback errors leave photo browsing available. Playback loops with an audio-volume fade at the beginning and end of each pass.
+
+An authenticated administrator manages recordings in Music library: upload MP3/WAV files up to 20 MiB with an authorization attestation, preview before or during editing, edit title/artist and enabled state, and delete tracks. Admin requests retain the existing session and CSRF protections. PostgreSQL persistence is implemented but still requires validation against a real database.
