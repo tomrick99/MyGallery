@@ -6,5 +6,8 @@
 - Added per-browser daily track selection with local-date persistence and up to two prior choices used to avoid recent repeats. No visitor account or fingerprint is used.
 - Added a UTC-day administrator soundtrack override and **Restore random** control. Clearing the override resumes each browser's existing personal selection.
 - Added authenticated admin music management for authorized MP3/WAV files up to 20 MiB, metadata and enabled-state editing, preview, and deletion. Admin mutations retain session, CSRF, and origin checks.
-- Added Flyway V3/V4 schema for track metadata and the date-scoped override. Local memory-profile behavior and focused API/audio tests were exercised; **PostgreSQL schema application and persistence against a real database remain unverified**.
+- Verified Flyway V2 to V4 on isolated PostgreSQL 16. All 20 photo fixtures matched after migration. Music metadata and the daily override survived backend restarts.
+- Fixed HTTP 422 when Cloudinary reports audio codecs in flat or nested metadata and represents an absent video stream as an empty object with `has_video=false`. Identity, authenticated delivery, audio-only, format and size checks remain enforced.
+- Verified signed MP3 and WAV uploads, playback after restart, designation and cancellation, disabling and deletion against Cloudinary. Chrome and Safari played both formats across origins with loop fades. Safari used the live daily API. Chrome admin preview buttons played both recordings.
+- Cloudinary Admin API returned 404 for deleted test assets. CDN cache invalidation was not independently verified.
 - Music playback uses administrator-provided or otherwise authorized recordings. A third-party catalog integration and production database/Cloudinary configuration were not established by this version.

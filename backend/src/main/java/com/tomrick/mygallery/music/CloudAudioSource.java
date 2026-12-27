@@ -34,12 +34,36 @@ class CloudAudioSource implements AudioSource {
     public boolean valid(UUID id) {
         try {
             var r = cloud.api().resource(key(id), Map.of("resource_type","video","type","authenticated","media_metadata",true));
-            return key(id).equals(r.get("public_id")) && "authenticated".equals(r.get("type"))
-                    && "video".equals(r.get("resource_type")) && Set.of("mp3","wav").contains(r.get("format"))
-                    && r.get("bytes") instanceof Number size && size.longValue() > 0 && size.longValue() <= MAX_BYTES
-                    && r.get("video") == null && r.get("audio") instanceof Map<?,?> audio && audio.get("codec") != null;
+            return matches(key(id), r);
         } catch (com.cloudinary.api.exceptions.NotFound missing) { return false; }
         catch (Exception failure) { throw new IllegalStateException("Audio provider unavailable"); }
+    }
+
+    static boolean matches(String expected, Map<?, ?> resource) {
+        if (!expected.equals(resource.get("public_id")) || !"authenticated".equals(resource.get("type"))
+                || !"video".equals(resource.get("resource_type"))
+                || !("mp3".equals(resource.get("format")) || "wav".equals(resource.get("format")))
+                || !(resource.get("bytes") instanceof Number size)
+                || size.longValue() <= 0 || size.longValue() > MAX_BYTES) return false;
+
+        var nested = resource.get("video_metadata") instanceof Map<?, ?> metadata ? metadata : Map.of();
+        return audioOnly(resource) && audioOnly(nested)
+                && (hasCodec(resource) || hasCodec(nested));
+    }
+
+    private static boolean audioOnly(Map<?, ?> fields) {
+        boolean noVideo = fields.get("video") == null || (Boolean.FALSE.equals(fields.get("has_video"))
+                && fields.get("video") instanceof Map<?, ?> video && video.isEmpty());
+        return noVideo && fields.get("video_codec") == null
+                && (!fields.containsKey("has_video") || Boolean.FALSE.equals(fields.get("has_video")))
+                && (!fields.containsKey("is_audio") || Boolean.TRUE.equals(fields.get("is_audio")))
+                && (!fields.containsKey("has_audio") || Boolean.TRUE.equals(fields.get("has_audio")));
+    }
+
+    private static boolean hasCodec(Map<?, ?> fields) {
+        return fields.get("audio_codec") instanceof String codec && !codec.isBlank()
+                || fields.get("audio") instanceof Map<?, ?> audio
+                && audio.get("codec") instanceof String name && !name.isBlank();
     }
 
     public String playback(UUID id) {
