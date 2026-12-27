@@ -634,3 +634,9 @@
     transition: none;
   }
 }
+
+.musicForm { display: grid; gap: .75rem; border: 0; margin-top: 1rem; min-width: 0; }
+.musicForm legend { font-family: var(--font-serif); margin-bottom: .5rem; }
+.musicForm input { max-width: 100%; }
+.musicRow { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .6rem 0; border-bottom: 1px solid #ccc; }
+.musicRow div { flex: 1 1 10rem; overflow-wrap: anywhere; }

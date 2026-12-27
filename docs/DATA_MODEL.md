@@ -2,7 +2,7 @@
 
 **Version:** 0.1  
 **Status:** Draft  
-**Scope:** V1 Photo domain only
+**Scope:** V1 Photo domain; V1.2 music additions are recorded in §13
 
 ---
 
@@ -434,3 +434,9 @@ Future tags/categories, if approved by product requirements, require their own m
 4. New required columns use a safe expand/backfill/constrain sequence when rows already exist.
 5. Destructive type changes and column drops require a verified backup and rollback plan.
 6. Production uses Flyway plus JPA schema validation; Hibernate never creates or updates the production schema.
+
+## 13. V1.2 soundtrack tables
+
+V1.2 extends the Photo-only V1 model with music metadata and one administrator-controlled daily override. Flyway V3 creates `music_tracks(id UUID, title VARCHAR(160), artist VARCHAR(160), enabled BOOLEAN, ready BOOLEAN)`. The database check constraint prevents incomplete tracks from being enabled. Flyway V4 creates `daily_soundtrack(play_date DATE PRIMARY KEY, track_id UUID REFERENCES music_tracks ON DELETE CASCADE)`. The date is UTC and at most one global override is stored per day.
+
+Per-visitor assignments are derived from request parameters and the visitor's local storage. No visitor, browser, or assignment-history rows are persisted. In the local `memory` profile, tracks and overrides exist only for the lifetime of the backend process. PostgreSQL migrations/query behavior still needs verification against a real PostgreSQL database.

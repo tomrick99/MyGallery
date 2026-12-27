@@ -603,3 +603,9 @@ Actuator exposure remains limited to sanitized health.
   not added merely to impose this limit.
 - One concurrent owner session remains optional and is deliberately deferred;
   no Redis, session database, or distributed session infrastructure is added.
+
+## 20. V1.2 music security notes
+
+All `/api/v1/admin/music/**` operations are restricted to the existing admin role. State-changing requests continue through the existing CSRF and exact-origin protections. The public daily-selection endpoint exposes only enabled, ready track metadata and a playback URL; it receives random-selection history IDs without a visitor identifier. The browser keeps that history locally and does not use a fingerprint or account.
+
+Audio upload is limited server-side to MP3/WAV declarations up to 20 MiB and requires an authenticated admin plus an explicit authorization attestation. The Cloudinary profile signs a fixed authenticated namespace and validates the stored asset's identity, format, size and audio stream before marking it ready. Configure and verify the dedicated upload preset and access rules before deployment. The authorization checkbox records the admin's attestation; it is not an independent rights check. No production Cloudinary or database configuration is changed by this implementation.

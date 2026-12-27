@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { AdminPhoto, AdminPhotoPage } from "@/types/admin";
 import { listPhotos } from "@/lib/api/admin-client";
 import { describeAdminError } from "./errors";
+import MusicLibrary from "./MusicLibrary";
 import AdminPhotoGrid from "./AdminPhotoGrid";
 import AdminPhotoEditor from "./AdminPhotoEditor";
 import AdminDeleteDialog from "./AdminDeleteDialog";
@@ -29,6 +30,7 @@ export default function AdminDashboard({
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<AdminPhoto | null>(null);
   const [deleting, setDeleting] = useState<AdminPhoto | null>(null);
+  const [musicOpen, setMusicOpen] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
 
   const fetchPage = useCallback(async (target: number) => {
@@ -71,6 +73,7 @@ export default function AdminDashboard({
           <p className={styles.dashboardUser}>{username}</p>
         </div>
         <nav className={styles.dashboardActions} aria-label="Admin actions">
+          <button className={styles.ghostButton} onClick={() => setMusicOpen(true)}>Music library</button>
           <Link href="/" className={styles.ghostButton}>
             View Site
           </Link>
@@ -134,6 +137,7 @@ export default function AdminDashboard({
         </>
       )}
 
+      {musicOpen && <MusicLibrary onClose={() => setMusicOpen(false)} />}
       {editing ? (
         <AdminPhotoEditor
           photo={editing}

@@ -109,6 +109,12 @@ function baseUrl(): string {
       "CONFIGURATION_MISSING",
     );
   }
+  if (process.env.NODE_ENV === "development" && typeof window !== "undefined") {
+    const loopback = new Set(["localhost", "127.0.0.1", "[::1]"]);
+    if (loopback.has(new URL(BASE_URL).hostname) && loopback.has(window.location.hostname)) {
+      return "";
+    }
+  }
   return BASE_URL.replace(/\/+$/, "");
 }
 
@@ -324,3 +330,45 @@ export function uploadToCloudinary(
     xhr.send(form);
   });
 }
+
+export interface MusicMetadata { title: string; artist: string; enabled: boolean }
+export interface MusicTrack extends MusicMetadata { id: string; ready: boolean }
+const musicPath = "/api/v1/admin/music";
+
+export const listMusic = () => request<MusicTrack[]>(musicPath);
+export const editMusic = (id: string, data: MusicMetadata) =>
+  mutation<void>(musicPath + "/" + encodeURIComponent(id), "PUT", data);
+export const removeMusic = (id: string) =>
+  mutation<void>(musicPath + "/" + encodeURIComponent(id), "DELETE");
+
+export async function addMusic(file: File, metadata: MusicMetadata, authorized: boolean) {
+  const ticket = await mutation<{id: string; url: string; fields: Record<string,string>; local: boolean}>(
+    musicPath + "/upload", "POST", { filename: file.name, bytes: file.size, authorized, title: metadata.title, artist: metadata.artist });
+  if (ticket.local) {
+    const contentType = file.name.toLowerCase().endsWith(".mp3") ? "audio/mpeg" : "audio/wav";
+    await request(ticket.url, {method: "PUT", headers: {"Content-Type": contentType}, body: file}, true);
+  } else {
+    const body = new FormData();
+    for (const [name, value] of Object.entries(ticket.fields)) body.append(name, value);
+    body.append("file", file);
+    const upload = await fetch(ticket.url, { method: "POST", body, credentials: "omit" });
+    if (!upload.ok) throw new Error("Audio upload failed.");
+  }
+  await mutation<void>(musicPath + "/" + ticket.id, "POST", metadata);
+}
+
+export async function previewMusic(id: string, signal: AbortSignal) {
+  const { url } = await request<{ url: string }>(
+    musicPath + "/" + encodeURIComponent(id) + "/preview", { signal, cache: "no-store" });
+  if (!url.startsWith("/")) return url;
+  const response = await fetch(baseUrl() + url, { credentials: "include", signal });
+  if (!response.ok) throw await parseError(response);
+  return URL.createObjectURL(await response.blob());
+}
+
+export const todayMusic = () => request<{ id: string | null; date: string }>(
+  musicPath + "/today", { cache: "no-store" });
+
+export const setTodayMusic = (id: string | null) => id
+  ? mutation<void>(musicPath + "/today/" + encodeURIComponent(id), "PUT")
+  : mutation<void>(musicPath + "/today", "DELETE");

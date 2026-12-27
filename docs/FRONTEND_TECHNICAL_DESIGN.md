@@ -699,6 +699,10 @@ tokens 直接继承 Prototype 已验证的色板与动效曲线。
 - **组件隔离：** Admin 组件放 `components/admin/`，不与展示组件混用——Admin 允许是"实用 UI"，公开站必须 `Photography First`
 - **认证边界：** 认证由后端 Session 方案决定，前端届时在 `app/admin/layout.tsx` 做守卫，V1 不预设方案
 
+The bullets in this section describe the original V1 reservation. V1.2 now
+includes the admin music library and the public soundtrack boundary described
+in §20; the music UI reuses the established session/CSRF client.
+
 ---
 
 ## 附录：与 PRD 的对照
@@ -715,3 +719,9 @@ tokens 直接继承 Prototype 已验证的色板与动效曲线。
 | §17 Performance Goal | §9 Image Strategy、§16 Performance |
 | §18 Privacy & Image Protection | §9.4 |
 | §21 Future Admin | §19 Future Admin Considerations |
+
+## 20. V1.2 soundtrack implementation
+
+The shared root layout mounts a small client boundary for the daily soundtrack on public routes; admin routes omit it. The audio element is not recreated during navigation between public pages. Its compact capsule expands horizontally and does not expose track selection. Visitor choice and pause preference are stored only in `localStorage`, keyed by local date; the API receives prior track IDs solely to avoid recent repeats.
+
+The admin music dialog uses the existing admin API client, session cookie, and in-memory CSRF token. It supports pre-upload and existing-track previews, and asks the browser player to pause while an admin preview is playing. Playback fades are applied to the actual media through Web Audio gain scheduling, not through CSS. Browser autoplay restrictions remain in effect.
