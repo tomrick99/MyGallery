@@ -12,6 +12,31 @@
   border: 1px solid #c9c7be;
   transition: width 320ms var(--ease-editorial);
 }
+/* Read both viewport limits without adding a visible measuring element. */
+.player::before {
+  content: "";
+  position: absolute;
+  visibility: hidden;
+  width: 100lvh;
+  height: 100svh;
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .player[data-safari] {
+    transition: width 320ms var(--ease-editorial), opacity 450ms ease-out;
+  }
+  .player[data-safari][data-scrolling] { transition-duration: 320ms, 200ms; }
+}
+.player[data-scrolling][data-open="false"] {
+  opacity: 0;
+  pointer-events: none;
+}
+.player[data-tracking][data-open="false"] {
+  position: absolute;
+  top: 0;
+  bottom: auto;
+  transform: translate3d(0, var(--player-y), 0);
+}
 .player[data-open="true"] { width: min(310px, calc(100vw - 2rem)); }
 .player button {
   display: grid;

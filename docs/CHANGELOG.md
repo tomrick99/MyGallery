@@ -1,5 +1,10 @@
 # MyGallery version changelog
 
+## V1.2.1 — Mobile Player Fix
+
+- On iPhone Safari, the collapsed player fades out during vertical scrolling and returns after the viewport settles. The owner verified the fades on an iPhone.
+- See [Daily Soundtrack interaction](USER_FLOW.md#v121-iphone-safari) for timing and browser scope.
+
 ## V1.2 — Daily Soundtrack
 
 - Added a shared, minimal public soundtrack player with play/pause, collapse/expand, autoplay fallback, loop playback, and 1.5 second audio-volume fades at loop boundaries.
