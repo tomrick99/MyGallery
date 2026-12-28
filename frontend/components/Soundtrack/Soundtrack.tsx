@@ -60,6 +60,118 @@ function connect(audio: HTMLAudioElement) {
   };
 }
 
+function avoidSafariToolbar(player: HTMLElement) {
+  const viewport = window.visualViewport;
+  const ua = navigator.userAgent;
+  if (!viewport || !/iPhone/.test(ua) || !/Version\/\S+ Mobile\/\S+ Safari\//.test(ua) ||
+      /CriOS|FxiOS|EdgiOS|OPiOS/.test(ua) || matchMedia("(display-mode: standalone)").matches) return;
+
+  player.dataset.safari = "true";
+  let lastY = window.scrollY;
+  let timer = 0;
+  let frame = 0;
+
+  function compactToolbar() {
+    if (!viewport) return false;
+    const bounds = getComputedStyle(player, "::before");
+    const small = parseFloat(bounds.height);
+    const large = parseFloat(bounds.width);
+    const range = large - small;
+    const { height, scale, offsetTop } = viewport;
+    return scale === 1 && innerWidth < innerHeight && range > 24 && range < 50 &&
+      height >= large - 2 && height <= large + 2 && Math.abs(offsetTop) < 1;
+  }
+
+  function place() {
+    if (!viewport) return;
+    if (!compactToolbar()) {
+      player.removeAttribute("data-tracking");
+      player.style.removeProperty("--player-y");
+      return;
+    }
+
+    // Safari clips fixed layers below the viewport. The compact pill's
+    // center is 31px below the visible bottom in document coordinates.
+    const size = player.offsetHeight;
+    const top = Math.max(0, window.scrollY) + viewport.height + 31 - size / 2;
+    const y = Math.min(top, document.body.offsetHeight - size);
+    player.style.setProperty("--player-y", `${y}px`);
+    player.dataset.tracking = "true";
+  }
+
+  function settle() {
+    clearTimeout(timer);
+    cancelAnimationFrame(frame);
+    timer = window.setTimeout(() => {
+      const y = window.scrollY;
+      const height = viewport?.height;
+      const offset = viewport?.offsetTop;
+      frame = requestAnimationFrame(() => {
+        if (y !== window.scrollY || height !== viewport?.height ||
+            offset !== viewport?.offsetTop || Number(getComputedStyle(player).opacity) > 0) {
+          settle();
+          return;
+        }
+        place();
+        delete player.dataset.scrolling;
+      });
+    }, 350);
+  }
+
+  function onScroll() {
+    if (lastY === window.scrollY) return;
+    lastY = window.scrollY;
+    if (player.dataset.open === "true") return;
+    player.dataset.scrolling = "true";
+    settle();
+  }
+
+  function refresh() {
+    if (player.dataset.open === "true") return;
+    // A viewport resize can precede the first document scroll event.
+    if (player.dataset.scrolling || compactToolbar() !== player.hasAttribute("data-tracking")) {
+      player.dataset.scrolling = "true";
+      settle();
+    }
+  }
+
+  function onToggle() {
+    clearTimeout(timer);
+    cancelAnimationFrame(frame);
+    delete player.dataset.scrolling;
+    lastY = window.scrollY;
+    refresh();
+  }
+
+  const toggle = new MutationObserver(onToggle);
+  toggle.observe(player, { attributes: true, attributeFilter: ["data-open"] });
+  const observer = new ResizeObserver(refresh);
+  observer.observe(document.body);
+  place();
+  window.addEventListener("scroll", onScroll, { passive: true });
+  viewport.addEventListener("resize", refresh);
+  viewport.addEventListener("scroll", refresh);
+  window.addEventListener("resize", refresh);
+  window.addEventListener("orientationchange", refresh);
+  window.addEventListener("pageshow", refresh);
+  return () => {
+    observer.disconnect();
+    cancelAnimationFrame(frame);
+    toggle.disconnect();
+    clearTimeout(timer);
+    delete player.dataset.scrolling;
+    delete player.dataset.safari;
+    delete player.dataset.tracking;
+    player.style.removeProperty("--player-y");
+    window.removeEventListener("scroll", onScroll);
+    viewport.removeEventListener("resize", refresh);
+    viewport.removeEventListener("scroll", refresh);
+    window.removeEventListener("resize", refresh);
+    window.removeEventListener("orientationchange", refresh);
+    window.removeEventListener("pageshow", refresh);
+  };
+}
+
 function DailyPlayer() {
   const [song, setSong] = useState<Song | null>(null);
   const [open, setOpen] = useState(false);
@@ -124,6 +236,10 @@ function DailyPlayer() {
   }, [open]);
 
   const url = song?.url;
+  useEffect(() => {
+    if (url && player.current) return avoidSafariToolbar(player.current);
+  }, [url]);
+
   useEffect(() => {
     const audio = media.current;
     if (!audio) return;

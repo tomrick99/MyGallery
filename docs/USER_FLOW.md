@@ -316,3 +316,9 @@ Public visitors receive a personal enabled recording for their local calendar da
 The small player is shared across public page navigation. Visitors can expand it, play or pause, and collapse it while playback continues. Browser autoplay restrictions are respected. Empty libraries and playback errors leave photo browsing available. Playback loops with an audio-volume fade at the beginning and end of each pass.
 
 An authenticated administrator manages recordings in Music library: upload MP3/WAV files up to 20 MiB with an authorization attestation, preview before or during editing, edit title/artist and enabled state, and delete tracks. Admin requests retain the existing session and CSRF protections. PostgreSQL persistence is implemented but still requires validation against a real database.
+
+### V1.2.1 iPhone Safari
+
+In a regular iPhone Safari tab, vertical page scrolling fades the collapsed player out over 200ms and disables pointer input. Inertial scrolling keeps it hidden. After 350ms without movement, the player checks that the viewport is stable and opacity is zero before switching to the lower position for the compact portrait toolbar or the higher position for the expanded toolbar. It then fades in over 450ms. Both fades use ease-out. Scrolling again during fade-in reverses from the current opacity.
+
+Horizontal photo swipes alone do not trigger hiding. The expanded player stays available. The 320ms width transition and continuous audio playback are preserved. Reduced motion skips transitions. Standalone mode, iPhone Chrome, iPad and desktop retain their existing behavior.
