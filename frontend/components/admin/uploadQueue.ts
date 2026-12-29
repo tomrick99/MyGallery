@@ -20,6 +20,10 @@ export interface QueueItem {
   /** Object URL for local preview — always revoked on remove/unmount. */
   previewUrl: string | null;
   previewFailed: boolean;
+  checking?: boolean;
+  fileHash?: string | null;
+  visualHash?: string | null;
+  capture?: import("@/lib/admin/exif").Capture;
   title: string;
   /** EXIF auto-filled when available; required before create. */
   takenAt: string;
@@ -60,7 +64,7 @@ export function resolveMimeType(file: File): string | null {
 
 export function createQueueItem(file: File): QueueItem {
   const base: QueueItem = {
-    id: crypto.randomUUID(),
+    id: Array.from(crypto.getRandomValues(new Uint32Array(4))).join("-"),
     file,
     previewUrl: null,
     previewFailed: false,

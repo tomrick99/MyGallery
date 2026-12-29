@@ -8,5 +8,7 @@ public interface PhotoRepository {
 
     List<Photo> findAllPublic();
 
+    List<Photo> findPublicByIds(java.util.Set<UUID> ids);
+
     Optional<Photo> findPublicById(UUID id);
 }

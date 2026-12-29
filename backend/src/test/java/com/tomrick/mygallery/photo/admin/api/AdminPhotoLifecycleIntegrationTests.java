@@ -35,6 +35,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -405,6 +406,90 @@ class AdminPhotoLifecycleIntegrationTests {
                   "description": "Created only after server-side verification."
                 }
                 """.formatted(publicId, featured, visibilityProperty, untrusted);
+    }
+
+    @Test
+    void collectionsRespectVisibilityAndDeletingOnePreservesPhotosAndOtherMemberships() throws Exception {
+        var admin = adminCsrf();
+        var api = "/api/v1/admin/collections";
+        var mono = api + "/30000000-0000-0000-0000-000000000001";
+        var photo = "10000000-0000-0000-0000-000000000101";
+        var hidden = "10000000-0000-0000-0000-000000000901";
+        var before = adminPhotoRepository.findById(UUID.fromString(photo));
+        var deletions = assets().deletionAttempts();
+        var draft = """
+                {"name":"Study","slug":"study","sortOrder":5,"published":false}
+                """;
+        mockMvc.perform(get(api)).andExpect(status().isUnauthorized());
+        mockMvc.perform(post(api).session(admin.session()).contentType(MediaType.APPLICATION_JSON).content(draft))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/collections/monochrome"))
+                .andExpect(jsonPath("$.photos.length()").value(0));
+        var created = mockMvc.perform(post(api).session(admin.session()).header(admin.headerName(), admin.token())
+                        .contentType(MediaType.APPLICATION_JSON).content(draft))
+                .andExpect(status().isCreated()).andReturn();
+        String other = api + "/" + JsonPath.<String>read(created.getResponse().getContentAsString(), "$.id");
+        mockMvc.perform(get("/api/v1/collections/study")).andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/v1/collections/missing")).andExpect(status().isNotFound());
+        for (String path : List.of(mono, other, mono)) {
+            mockMvc.perform(put(path + "/members").session(admin.session()).header(admin.headerName(), admin.token())
+                            .contentType(MediaType.APPLICATION_JSON).content("""
+                            {"photoIds":["%s","%s"],"add":true}
+                            """.formatted(photo, hidden))).andExpect(status().isNoContent());
+        }
+        mockMvc.perform(put(mono).session(admin.session()).header(admin.headerName(), admin.token())
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                {"name":"Monochrome","slug":"monochrome","sortOrder":0,"published":true,"coverPhotoId":"%s"}
+                """.formatted(hidden))).andExpect(status().isNoContent());
+        mockMvc.perform(get("/api/v1/collections")).andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].cover.id").value(photo)).andExpect(jsonPath("$[0].photoCount").value(1))
+                .andExpect(jsonPath("$[0].photoIds").doesNotExist());
+        mockMvc.perform(get("/api/v1/collections/monochrome"))
+                .andExpect(jsonPath("$.photos.length()").value(1))
+                .andExpect(jsonPath("$.photos[0].id").value(photo))
+                .andExpect(jsonPath("$.photos[0].visibility").doesNotExist());
+        mockMvc.perform(delete(other).session(admin.session()).header(admin.headerName(), admin.token()))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(get("/api/v1/collections/monochrome")).andExpect(jsonPath("$.photos[0].id").value(photo));
+        mockMvc.perform(put(mono + "/members").session(admin.session()).header(admin.headerName(), admin.token())
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"photoIds":["%s"],"add":false}
+                        """.formatted(photo))).andExpect(status().isNoContent());
+        mockMvc.perform(get("/api/v1/collections/monochrome")).andExpect(jsonPath("$.photos.length()").value(0));
+        assertEquals(before, adminPhotoRepository.findById(UUID.fromString(photo)));
+        assertEquals(deletions, assets().deletionAttempts());
+    }
+
+    @Test
+    void verifiedUploadRecordsMembershipAndAdminOnlyBytesAndSupportsPartialBatchEdit() throws Exception {
+        var admin = adminCsrf();
+        var asset = publicId(UUID.randomUUID().toString());
+        var mono = "30000000-0000-0000-0000-000000000001";
+        assets().register(validAsset(asset, 1200, 800));
+        String input = createJson(asset, "PRIVATE", false, false).replace("{", """
+                {"collectionIds":["%s"],"fileHash":"%s","visualHash":"0123456789abcdef","verifiedBytes":1,
+                """.formatted(mono, "a".repeat(64)));
+        var api = "/api/v1/admin/photos";
+        var result = mockMvc.perform(post(api).session(admin.session()).header(admin.headerName(), admin.token())
+                        .contentType(MediaType.APPLICATION_JSON).content(input))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.fileHash").doesNotExist()).andReturn();
+        var id = JsonPath.<String>read(result.getResponse().getContentAsString(), "$.id");
+        mockMvc.perform(get(api + "/inventory")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get(api + "/inventory").session(admin.session()))
+                .andExpect(jsonPath("$[?(@.photoId=='" + id + "')].verifiedBytes", hasItem(18432109)));
+        var batch = """
+                {"photoIds":["%s"],"location":"Test valley","featured":true}
+                """.formatted(id);
+        mockMvc.perform(put(api + "/batch").session(admin.session()).contentType(MediaType.APPLICATION_JSON)
+                .content(batch)).andExpect(status().isForbidden());
+        mockMvc.perform(put(api + "/batch").session(admin.session()).header(admin.headerName(), admin.token())
+                .contentType(MediaType.APPLICATION_JSON).content(batch)).andExpect(status().isNoContent());
+        mockMvc.perform(get(api).session(admin.session()).param("q", "VALLEY").param("visibility","PRIVATE")
+                        .param("featured","true").param("collectionId",mono))
+                .andExpect(jsonPath("$.items.length()").value(1)).andExpect(jsonPath("$.items[0].id").value(id))
+                .andExpect(jsonPath("$.items[0].title").value("Verified Upload"));
+        mockMvc.perform(get("/api/v1/collections/monochrome"))
+                .andExpect(jsonPath("$.photos[*].id", not(hasItem(id))));
     }
 
     private CsrfSession adminCsrf() throws Exception {

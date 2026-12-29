@@ -16,6 +16,13 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.tomrick.mygallery.photo.admin.domain.BatchEdit;
+import com.tomrick.mygallery.photo.admin.domain.PhotoFilter;
+import com.tomrick.mygallery.photo.admin.domain.UploadInfo;
+import com.tomrick.mygallery.photo.admin.application.AdminPhotoNotFoundException;
+import com.tomrick.mygallery.collection.CollectionRepository;
+import java.util.Set;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -30,19 +37,43 @@ public class PostgresAdminPhotoRepository implements AdminPhotoRepository {
     );
 
     private final JpaPhotoEntityRepository entityRepository;
+    private final CollectionRepository collections;
     private final PhotoImageUrlResolver imageUrlResolver;
 
     public PostgresAdminPhotoRepository(
             JpaPhotoEntityRepository entityRepository,
-            PhotoImageUrlResolver imageUrlResolver
+            PhotoImageUrlResolver imageUrlResolver,
+            CollectionRepository collections
     ) {
+        this.collections = collections;
         this.entityRepository = entityRepository;
         this.imageUrlResolver = imageUrlResolver;
     }
 
     @Override
-    public AdminPhotoPage findPage(int page, int size) {
-        var result = entityRepository.findAll(PageRequest.of(page, size, NEWEST_FIRST));
+    public boolean containsAll(Set<UUID> ids) {
+        return entityRepository.countByIdIn(ids) == ids.size();
+    }
+
+    @Override
+    public List<UploadInfo> inventory() {
+        return entityRepository.inventory();
+    }
+
+    @Override
+    @Transactional
+    public void editBatch(BatchEdit edit) {
+        int changed = entityRepository.editBatch(edit.photoIds(), edit.location(), edit.takenAt(),
+                edit.camera(), edit.lens(), edit.featured(), edit.visibility() == null ? null : edit.visibility().name());
+        if (changed != edit.photoIds().size()) throw new AdminPhotoNotFoundException();
+    }
+
+    @Override
+    public AdminPhotoPage findPage(int page, int size, PhotoFilter filter) {
+        var result = filter.equals(PhotoFilter.ALL)
+                ? entityRepository.findAll(PageRequest.of(page, size, NEWEST_FIRST))
+                : entityRepository.search(filter.q(), filter.visibility() == null ? null : filter.visibility().name(),
+                        filter.featured(), filter.collectionId(), PageRequest.of(page, size));
         return new AdminPhotoPage(
                 result.getContent().stream().map(this::toDomain).toList(),
                 result.getTotalElements()
@@ -80,11 +111,17 @@ public class PostgresAdminPhotoRepository implements AdminPhotoRepository {
                 create.iso(),
                 create.description()
         );
+        Photo photo;
         try {
-            return toDomain(entityRepository.saveAndFlush(entity));
+            photo = toDomain(entityRepository.saveAndFlush(entity));
         } catch (DataIntegrityViolationException exception) {
             throw new DuplicatePhotoAssetException();
         }
+        entityRepository.recordUpload(photo.id(), create.verifiedBytes(), create.fileHash(), create.visualHash());
+        for (UUID id : create.collectionIds().stream().sorted().toList()) {
+            collections.changeMembers(id, Set.of(photo.id()), true);
+        }
+        return photo;
     }
 
     @Override

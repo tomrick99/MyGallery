@@ -640,3 +640,66 @@
 .musicForm input { max-width: 100%; }
 .musicRow { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .6rem 0; border-bottom: 1px solid #ccc; }
 .musicRow div { flex: 1 1 10rem; overflow-wrap: anywhere; }
+
+.filters {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: 2fr 1fr 1fr 1fr;
+}
+
+.filters > *, .input, .textarea, .fileInput, .field, .grid > *, .editorFields {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.storage, .selection, .selectPhoto {
+  font-size: 12px;
+  color: var(--color-muted);
+}
+
+.storage { margin: 12px 0 24px; }
+
+.selection, .selectPhoto {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 10px 0;
+}
+
+.selection {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--color-background);
+  border-bottom: 1px solid var(--color-rule, #d9d5cc);
+  margin-bottom: 18px;
+}
+
+.selectPhoto { cursor: pointer; }
+.card { width: 100%; overflow-wrap: anywhere; }
+.cardFrame { width: 100%; }
+.covers { padding: 12px; min-width: 0; border: 1px solid var(--color-rule, #d9d5cc); }
+.cover { display: grid; gap: 6px; cursor: pointer; margin-top: 12px; }
+.cover img { object-fit: contain; }
+.cover:has(:checked) { outline: 1px solid var(--color-text); outline-offset: 2px; }
+.editorActions { flex-wrap: wrap; }
+.exif { grid-column: 1 / -1; font-size: 12px; }
+.exif input { width: 100%; }
+.exif summary { cursor: pointer; padding: 4px 0; }
+.exifFields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 8px 0; }
+.memberships { display: flex; flex-wrap: wrap; gap: 16px; padding: 12px; border: 1px solid var(--color-rule, #d9d5cc); min-width: 0; }
+.memberships label { overflow-wrap: anywhere; }
+.memberships legend { font-size: 12px; }
+
+@media (max-width: 860px) {
+  .filters, .exifFields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .uploadCommon, .queueInputs { grid-template-columns: minmax(0, 1fr); }
+  .queueItem { grid-template-columns: 72px minmax(0, 1fr); gap: 10px; }
+  .queueSide { grid-column: 1 / -1; flex-direction: row; justify-content: space-between; }
+  .modalBackdrop { padding: 12px; }
+  .modal { padding: 18px; }
+  .editor { grid-template-columns: minmax(0, 1fr); }
+  .queue { max-height: none; overflow: visible; }
+  .input, .textarea { font-size: 16px; }
+}

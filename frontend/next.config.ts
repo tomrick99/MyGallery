@@ -3,7 +3,7 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   async rewrites() {
     const apiOrigin = process.env.NEXT_PUBLIC_ADMIN_API_BASE_URL;
-    if (process.env.NODE_ENV !== "development" || !apiOrigin
+    if (process.env.NODE_ENV !== "development" || !apiOrigin || apiOrigin === "same-origin"
         || !["localhost", "127.0.0.1", "[::1]"].includes(new URL(apiOrigin).hostname)) {
       return [];
     }

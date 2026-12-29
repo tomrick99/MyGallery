@@ -64,7 +64,8 @@ class PostgresAdminPhotoRepositoryTests {
 
         JpaPhotoEntityRepository entityRepository = repositoryProxy();
         PhotoImageUrlResolver imageUrlResolver = ignored -> resolvedUrls();
-        adminPhotoRepository = new PostgresAdminPhotoRepository(entityRepository, imageUrlResolver);
+        adminPhotoRepository = new PostgresAdminPhotoRepository(entityRepository, imageUrlResolver,
+                new com.tomrick.mygallery.collection.MemoryCollectionRepository());
     }
 
     @Test
@@ -203,7 +204,7 @@ class PostgresAdminPhotoRepositoryTests {
                 new BigDecimal("4.00"),
                 new BigDecimal("0.008000000"),
                 800,
-                "Verified before persistence."
+                "Verified before persistence.", 123L, null, null, java.util.Set.of()
         );
 
         Photo result = adminPhotoRepository.create(create);
@@ -239,7 +240,7 @@ class PostgresAdminPhotoRepositoryTests {
                         null,
                         null,
                         null,
-                        null
+                        null, 123L, null, null, java.util.Set.of()
                 ))
         );
     }
@@ -286,6 +287,7 @@ class PostgresAdminPhotoRepositoryTests {
                         queriedPublicId = (String) arguments[0];
                         yield existsByPublicId;
                     }
+                    case "recordUpload" -> null;
                     case "saveAndFlush" -> {
                         if (saveFailure != null) {
                             throw saveFailure;

@@ -1,14 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import type { Visibility } from "@/types/admin";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import type { Visibility, AdminCollection, UploadInfo } from "@/types/admin";
 import {
   AdminApiError,
   createPhoto,
   requestUploadSignature,
   uploadToCloudinary,
 } from "@/lib/api/admin-client";
-import { readExifCaptureDate } from "@/lib/admin/exif";
+import { duplicate, fingerprint } from "@/lib/admin/duplicates";
+import { captureFields, readCapture } from "@/lib/admin/exif";
 import { describeAdminError } from "./errors";
 import {
   createQueueItem,
@@ -31,9 +32,10 @@ import styles from "./admin.module.css";
 const CONCURRENCY = 2;
 
 export default function AdminUploadPanel({
-  onClose,
-  onSaved,
+  collections, inventory, onClose, onSaved,
 }: {
+  collections: AdminCollection[];
+  inventory: UploadInfo[];
   onClose: () => void;
   /** Called after each batch run that produced creations — refresh list. */
   onSaved: () => void;
@@ -42,6 +44,8 @@ export default function AdminUploadPanel({
   const [featured, setFeatured] = useState(true);
   const [visibility, setVisibility] = useState<Visibility>("PUBLIC");
 
+  const [collectionIds, setCollectionIds] = useState<string[]>([]);
+  const scanning = useRef(Promise.resolve());
   const itemsRef = useRef(items);
   useEffect(() => {
     itemsRef.current = items;
@@ -65,27 +69,25 @@ export default function AdminUploadPanel({
 
   const addFiles = (files: File[]) => {
     const created = files.map(createQueueItem);
-    setItems((current) => [...current, ...created]);
-    // EXIF capture dates fill in asynchronously; failure leaves the field
-    // blank and never blocks the item.
+    setItems(current => [...current, ...created.map(item => ({ ...item, checking: !!item.previewUrl }))]);
     for (const item of created) {
-      if (item.state !== "ready") continue;
-      void readExifCaptureDate(item.file).then((date) => {
-        if (date) {
-          setItems((current) =>
-            current.map((existing) =>
-              existing.id === item.id && !existing.takenAt
-                ? { ...existing, takenAt: date }
-                : existing,
-            ),
-          );
-        }
+      if (!item.previewUrl) continue;
+      // Bound memory use when several large originals are selected together.
+      scanning.current = scanning.current.then(async () => {
+        const [capture, hashes] = await Promise.all([readCapture(item.file), fingerprint(item.file)]);
+        patch(item.id, { ...hashes, capture, takenAt: capture.takenAt ?? "", checking: false });
       });
     }
   };
 
+  const warnings = useMemo(() => items.map((item, index) =>
+    duplicate(item, inventory, items.slice(0, index))
+  ), [items, inventory]);
+  const checking = items.some(item => item.checking);
+
   const removeItem = (id: string) => {
     const item = itemsRef.current.find((entry) => entry.id === id);
+    if (!window.confirm("Remove this file from the upload queue?")) return;
     if (item?.previewUrl) URL.revokeObjectURL(item.previewUrl);
     setItems((current) => current.filter((entry) => entry.id !== id));
   };
@@ -93,7 +95,7 @@ export default function AdminUploadPanel({
   const processItem = useCallback(
     async (id: string) => {
       const item = itemsRef.current.find((entry) => entry.id === id);
-      if (!item || item.state === "done") return;
+      if (!item?.previewUrl || item.checking || item.state === "done") return;
       if (!item.takenAt) {
         patch(id, { state: "error", error: "Taken At is required." });
         return;
@@ -134,12 +136,15 @@ export default function AdminUploadPanel({
           location: null,
           featured,
           visibility,
-          camera: null,
-          lens: null,
-          focalLengthMm: null,
-          aperture: null,
-          shutterSpeedSeconds: null,
-          iso: null,
+          collectionIds,
+          fileHash: item.fileHash ?? null,
+          visualHash: item.visualHash ?? null,
+          camera: item.capture?.camera?.trim() || null,
+          lens: item.capture?.lens?.trim() || null,
+          focalLengthMm: Number(item.capture?.focalLengthMm) || null,
+          aperture: Number(item.capture?.aperture) || null,
+          shutterSpeedSeconds: Number(item.capture?.shutterSpeedSeconds) || null,
+          iso: Number(item.capture?.iso) || null,
           description: null,
           cloudinaryPublicId: publicId,
         });
@@ -154,7 +159,7 @@ export default function AdminUploadPanel({
         });
       }
     },
-    [featured, visibility, patch],
+    [featured, visibility, collectionIds, patch],
   );
 
   const busy = items.some(
@@ -165,7 +170,7 @@ export default function AdminUploadPanel({
   );
 
   const pending = items.filter(
-    (item) => item.state === "ready" || item.state === "error",
+    (item) => item.state === "ready" || (item.state === "error" && !!item.previewUrl),
   );
   const doneCount = items.filter((item) => item.state === "done").length;
   const errorCount = items.filter((item) => item.state === "error").length;
@@ -175,6 +180,10 @@ export default function AdminUploadPanel({
     event.preventDefault();
     if (busy || pending.length === 0) return;
 
+    if (checking) return;
+    const matches = items.filter((item, index) => warnings[index] && !item.uploadedPublicId && pending.includes(item));
+    if (matches.length && !window.confirm("Upload flagged files too?\n" + matches.map(item =>
+      warnings[items.indexOf(item)] + " · " + item.file.name).join("\n"))) return;
     const queue = pending.map((item) => item.id);
     const workers = Array.from({ length: CONCURRENCY }, async () => {
       let next = queue.shift();
@@ -185,8 +194,7 @@ export default function AdminUploadPanel({
     });
     await Promise.all(workers);
 
-    const finished = itemsRef.current.some((item) => item.state === "done");
-    if (finished) onSaved();
+    onSaved();
   };
 
   return (
@@ -217,9 +225,24 @@ export default function AdminUploadPanel({
           </label>
         </div>
 
+        <p className={styles.uploadSummary}>
+          Duplicate checks cover this queue and previously fingerprinted uploads. Review visual matches before uploading.
+        </p>
+        {collections.length > 0 && (
+          <fieldset className={styles.memberships} disabled={busy}>
+            <legend>Add this batch to collections · choose only black-and-white frames for Monochrome</legend>
+            {collections.map(c => (
+              <label key={c.id} className={styles.checkboxField}>
+                <input type="checkbox" checked={collectionIds.includes(c.id)} onChange={e =>
+                  setCollectionIds(e.target.checked ? [...collectionIds, c.id] : collectionIds.filter(id => id !== c.id))} />
+                {c.name}
+              </label>
+            ))}
+          </fieldset>
+        )}
         {items.length > 0 ? (
           <ul className={styles.queue}>
-            {items.map((item) => (
+            {items.map((item, index) => (
               <li key={item.id} className={styles.queueItem}>
                 <span className={styles.queueThumb}>
                   {item.previewUrl && !item.previewFailed ? (
@@ -244,7 +267,7 @@ export default function AdminUploadPanel({
                       placeholder="Title (optional)"
                       maxLength={200}
                       value={item.title}
-                      disabled={busy || item.state === "done"}
+                      disabled={busy || item.checking || item.state === "done"}
                       onChange={(e) => patch(item.id, { title: e.target.value })}
                       aria-label={`Title for ${item.file.name}`}
                     />
@@ -252,7 +275,7 @@ export default function AdminUploadPanel({
                       type="date"
                       className={`${styles.input} ${!item.takenAt && item.state !== "done" ? styles.dateMissing : ""}`}
                       value={item.takenAt}
-                      disabled={busy || item.state === "done"}
+                      disabled={busy || item.checking || item.state === "done"}
                       onChange={(e) =>
                         patch(item.id, { takenAt: e.target.value })
                       }
@@ -260,6 +283,30 @@ export default function AdminUploadPanel({
                       required={item.state === "ready"}
                     />
                   </span>
+                  {item.checking && <span>Checking file…</span>}
+                  {item.capture && !item.fileHash && <span>Exact check unavailable. Use HTTPS or localhost.</span>}
+                  {item.capture && !item.visualHash && <span>Visual comparison unavailable.</span>}
+                  {warnings[index] && <span className={styles.queueError}>{warnings[index]} · archive or earlier selection</span>}
+                  {item.capture && (
+                    <details className={styles.exif}>
+                      <summary>Review EXIF · {item.capture.camera || "Camera settings"}</summary>
+                      <div className={styles.exifFields}>
+                        {Object.entries(captureFields).map(([name, label]) => {
+                          const key = name as keyof typeof captureFields;
+                          const numeric = key !== "camera" && key !== "lens";
+                          return (
+                            <label key={key} className={styles.field}>{label}
+                              <input className={styles.input} type={numeric ? "number" : "text"}
+                                min={numeric ? 0.000000001 : undefined} step={key === "iso" ? 1 : "any"}
+                                maxLength={key === "camera" ? 150 : 200}
+                                disabled={busy || item.state === "done"} value={item.capture?.[key] ?? ""}
+                                onChange={e => patch(item.id, { capture: { ...item.capture, [key]: e.target.value } })} />
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </details>
+                  )}
                   {item.state === "uploading" || item.state === "verifying" || item.state === "preparing" ? (
                     <span className={styles.queueProgress}>
                       <span
@@ -289,17 +336,22 @@ export default function AdminUploadPanel({
                     <button
                       type="button"
                       className={styles.ghostButton}
-                      disabled={busy}
-                      onClick={() => void processItem(item.id)}
+                      disabled={busy || checking || !item.previewUrl || !item.takenAt}
+                      onClick={() => void processItem(item.id).then(onSaved)}
                     >
                       Retry Save
                     </button>
-                  ) : item.state === "error" ? (
+                  ) : item.state === "error" && item.previewUrl ? (
                     <button
                       type="button"
                       className={styles.ghostButton}
-                      disabled={busy}
-                      onClick={() => void processItem(item.id)}
+                      disabled={busy || checking || !item.previewUrl || !item.takenAt}
+                      onClick={() => {
+                        if (item.uploadedPublicId || !warnings[index] ||
+                            window.confirm(warnings[index] + " · upload " + item.file.name + " anyway?")) {
+                          void processItem(item.id).then(onSaved);
+                        }
+                      }}
                     >
                       Retry
                     </button>
@@ -342,7 +394,7 @@ export default function AdminUploadPanel({
           <button
             type="submit"
             className={styles.primaryButton}
-            disabled={busy || pending.length === 0}
+            disabled={checking || busy || pending.length === 0}
           >
             Upload {pending.length} photo{pending.length === 1 ? "" : "s"}
           </button>

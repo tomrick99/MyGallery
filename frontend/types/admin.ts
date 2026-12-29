@@ -87,4 +87,30 @@ export interface PhotoMetadataInput {
 export interface CreatePhotoInput extends PhotoMetadataInput {
   /** Server-generated, signed public id — never user editable. */
   cloudinaryPublicId: string;
+  collectionIds: string[];
+  fileHash: string | null;
+  visualHash: string | null;
 }
+
+export interface CollectionInput {
+  name: string;
+  slug: string;
+  description: string | null;
+  sortOrder: number;
+  published: boolean;
+  coverPhotoId: string | null;
+}
+
+export interface AdminCollection extends CollectionInput {
+  id: string;
+  photoIds: string[];
+}
+
+export interface UploadInfo {
+  photoId: string;
+  verifiedBytes: number;
+  fileHash: string | null;
+  visualHash: string | null;
+}
+
+export type PhotoFilters = Partial<Record<"q" | "visibility" | "featured" | "collectionId", string>>;

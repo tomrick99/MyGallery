@@ -22,6 +22,9 @@ Homepage
 ├── Horizontal Selected Frames
 └── Timeline Archive
 
+Collections
+└── Curated exhibition → scoped Lightbox
+
 About
 
 Photo
@@ -125,10 +128,16 @@ Step 1 — Visual Direction       ✅
 Step 2 — Product Definition     ✅
 Step 3 — Technical Design       ✅
 Step 4 — Repository Rules       ✅
-Step 5 — Implementation         ⏳
+Step 5 — Implementation         V1.3 pending device acceptance
 ```
 
-The production frontend and backend have not been created yet. The repository currently contains the frozen product/technical design and the visual prototype.
+The Next.js frontend and Spring Boot backend are implemented. V1.3 builds on the V1.2.1 mobile player fix. See the [V1.3 implementation and acceptance report](docs/V1.3.md) and [changelog](docs/CHANGELOG.md).
+
+### V1.3 — Collections & Management
+
+Open `/collections` to browse published exhibitions. The homepage continues to include every public photograph. **Monochrome** starts empty. In `/admin`, select black-and-white photographs, choose **Organize / edit**, then **Add to Monochrome**. Adding an existing photograph to another collection reuses the same asset. Removing it leaves the original and its other memberships intact.
+
+The **Collections** editor manages publication, display order and covers. Uploads support collection assignment, editable EXIF suggestions and duplicate warnings. Verified storage totals exclude unknown sizes. PostgreSQL requires both Flyway V5 and V6. No legacy photo backfill or new dependency is required.
 
 ## Development Workflow
 
@@ -187,4 +196,4 @@ In **Admin → Music library**, add an authorized file, enter its title and arti
 - The local `memory` profile accepts MP3 and PCM WAV files up to 20 MiB. The library and samples last for the lifetime of the backend process. Failed local uploads leave no incomplete library entry.
 - With `postgres,cloudinary`, Flyway V3 stores metadata. The browser uploads directly to a separate authenticated Cloudinary audio namespace using a server-signed request. Configure a dedicated signed `MYGALLERY_AUDIO_UPLOAD_PRESET` with an MP3/WAV allowlist and a 20 MiB upload limit before production use. Spring verifies the stored asset's identity, type, format, size and audio stream before making a track eligible. Credentials use the existing backend Cloudinary configuration.
 - `GET /api/v1/music/daily` returns the effective selection and the browser's personal selection, or HTTP 204. Admin endpoints under `/api/v1/admin/music` use the existing session, origin policy and CSRF protection. The browser uses `NEXT_PUBLIC_ADMIN_API_BASE_URL` for daily assignments.
-- Flyway V3 adds music metadata and V4 adds a date-keyed site-wide assignment. The local `memory` profile is process-local. PostgreSQL schema and persistence behavior against a real database remain unverified; see [V1.2 change record](docs/CHANGELOG.md).
+- Flyway V3 adds music metadata and V4 adds a date-keyed site-wide assignment. The local `memory` profile is process-local. For isolated PostgreSQL verification, see [V1.2 change record](docs/CHANGELOG.md).

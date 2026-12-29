@@ -16,6 +16,10 @@
  */
 
 import type {
+  AdminCollection,
+  CollectionInput,
+  PhotoFilters,
+  UploadInfo,
   AdminPhoto,
   AdminPhotoPage,
   AdminSession,
@@ -102,6 +106,7 @@ export function clearAdminMemoryState(): void {
 /* ---------- core request ---------- */
 
 function baseUrl(): string {
+  if (BASE_URL === "same-origin") return "";
   if (!BASE_URL) {
     throw new AdminApiError(
       "NEXT_PUBLIC_ADMIN_API_BASE_URL is not configured.",
@@ -226,11 +231,31 @@ export async function logout(): Promise<void> {
 
 const PAGE_SIZE = 24;
 
-export function listPhotos(page: number): Promise<AdminPhotoPage> {
-  return request<AdminPhotoPage>(
-    `/api/v1/admin/photos?page=${page}&size=${PAGE_SIZE}`,
-  );
+export function listPhotos(page: number, filters: PhotoFilters = {}): Promise<AdminPhotoPage> {
+  const params = new URLSearchParams({ page: String(page), size: String(PAGE_SIZE) });
+  for (const [key, value] of Object.entries(filters)) {
+    if (value) params.set(key, value);
+  }
+  return request<AdminPhotoPage>("/api/v1/admin/photos?" + params);
 }
+
+export const uploadInventory = () => request<UploadInfo[]>("/api/v1/admin/photos/inventory");
+
+type SharedMetadata = Partial<Pick<PhotoMetadataInput,
+  "location" | "takenAt" | "camera" | "lens" | "visibility" | "featured">>;
+
+export const batchEdit = (photoIds: string[], fields: SharedMetadata) =>
+  mutation<void>("/api/v1/admin/photos/batch", "PUT", { ...fields, photoIds });
+
+const collectionsPath = "/api/v1/admin/collections";
+export const listCollections = () => request<AdminCollection[]>(collectionsPath);
+export const saveCollection = (id: string | null, input: CollectionInput) =>
+  id ? mutation<void>(collectionsPath + "/" + encodeURIComponent(id), "PUT", input)
+    : mutation<{id: string}>(collectionsPath, "POST", input);
+export const deleteCollection = (id: string) =>
+  mutation<void>(collectionsPath + "/" + encodeURIComponent(id), "DELETE");
+export const changeMembers = (id: string, photoIds: string[], add: boolean) =>
+  mutation<void>(collectionsPath + "/" + encodeURIComponent(id) + "/members", "PUT", { photoIds, add });
 
 export function updatePhoto(
   id: string,

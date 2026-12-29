@@ -1,5 +1,13 @@
 # MyGallery version changelog
 
+## V1.3 — Collections & Management (unreleased)
+
+- Added a public Collections index and exhibition pages with collection-scoped Lightbox navigation. Monochrome starts empty and requires manual curation. Home retains all public photographs and the shared soundtrack player.
+- Added collection editing, publication, display order, member covers, reusable photo memberships and explicit removal confirmations. Added admin search, filters, multi-selection and selective batch metadata editing.
+- Extended the upload queue with collection selection, editable EXIF fields and separate exact-file and possible visual-match warnings. Verified original sizes are reported with coverage limits.
+- Added Flyway V5 and V6. Isolated PostgreSQL 16 migration and collection deletion preserved all 30 fixture rows. The complete backend suite passed 96 tests. Chrome desktop and mobile emulation passed. Physical iPhone Safari acceptance is pending.
+- See the [migration notes, API changes and acceptance checklist](V1.3.md).
+
 ## V1.2.1 — Mobile Player Fix
 
 - On iPhone Safari, the collapsed player fades out during vertical scrolling and returns after the viewport settles. The owner verified the fades on an iPhone.

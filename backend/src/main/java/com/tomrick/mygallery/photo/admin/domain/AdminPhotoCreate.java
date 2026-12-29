@@ -22,6 +22,10 @@ public record AdminPhotoCreate(
         BigDecimal aperture,
         BigDecimal shutterSpeedSeconds,
         Integer iso,
-        String description
+        String description,
+        long verifiedBytes,
+        String fileHash,
+        String visualHash,
+        java.util.Set<UUID> collectionIds
 ) {
 }

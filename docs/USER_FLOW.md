@@ -322,3 +322,9 @@ An authenticated administrator manages recordings in Music library: upload MP3/W
 In a regular iPhone Safari tab, vertical page scrolling fades the collapsed player out over 200ms and disables pointer input. Inertial scrolling keeps it hidden. After 350ms without movement, the player checks that the viewport is stable and opacity is zero before switching to the lower position for the compact portrait toolbar or the higher position for the expanded toolbar. It then fades in over 450ms. Both fades use ease-out. Scrolling again during fade-in reverses from the current opacity.
 
 Horizontal photo swipes alone do not trigger hiding. The expanded player stays available. The 320ms width transition and continuous audio playback are preserved. Reduced motion skips transitions. Standalone mode, iPhone Chrome, iPad and desktop retain their existing behavior.
+
+## V1.3 Collections
+
+Home → Collections → exhibition opens a curated set. The existing Lightbox navigates only the public members of that set. Back restores the previous browsing position. The shared soundtrack remains mounted during in-app navigation.
+
+In Admin, create or edit an exhibition from Collections. Select photos and choose **Organize / edit** to add them to one or more exhibitions, confirm removal or review a batch metadata change. Changing a filter clears selection. Removing a member or deleting an exhibition keeps the original. Use only manually reviewed black-and-white photographs for Monochrome. See the [acceptance checklist](V1.3.md).

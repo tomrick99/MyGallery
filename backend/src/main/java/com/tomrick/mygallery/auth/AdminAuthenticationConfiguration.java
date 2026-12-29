@@ -173,6 +173,8 @@ public class AdminAuthenticationConfiguration {
                                 pathPattern(HttpMethod.GET, "/api/v1/photos/featured"),
                                 pathPattern(HttpMethod.GET, "/api/v1/photos/{id}"),
                                 pathPattern(HttpMethod.GET, "/api/v1/archive"),
+                                pathPattern(HttpMethod.GET, "/api/v1/collections"),
+                                pathPattern(HttpMethod.GET, "/api/v1/collections/{slug}"),
                                 pathPattern(HttpMethod.GET, "/api/v1/music/daily"),
                                 pathPattern(HttpMethod.GET, "/api/v1/music/{id}/sample"),
                                 pathPattern(HttpMethod.GET, "/api/v1/admin/csrf"),
@@ -182,6 +184,7 @@ public class AdminAuthenticationConfiguration {
                                 pathPattern(HttpMethod.GET, "/api/v1/admin/session"),
                                 pathPattern(HttpMethod.DELETE, "/api/v1/admin/session"),
                                 pathPattern("/api/v1/admin/photos/**"),
+                                pathPattern("/api/v1/admin/collections/**"),
                                 pathPattern("/api/v1/admin/music/**"),
                                 pathPattern(HttpMethod.POST, "/api/v1/admin/uploads/signature")
                         ).hasRole("ADMIN")

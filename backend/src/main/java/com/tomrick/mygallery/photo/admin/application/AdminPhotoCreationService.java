@@ -56,7 +56,11 @@ public class AdminPhotoCreationService {
                 request.aperture(),
                 request.shutterSpeedSeconds(),
                 request.iso(),
-                request.description()
+                request.description(),
+                asset.bytes(),
+                request.fileHash(),
+                request.visualHash(),
+                request.collectionIds()
         );
         return AdminPhotoService.toResponse(adminPhotoRepository.create(create));
     }

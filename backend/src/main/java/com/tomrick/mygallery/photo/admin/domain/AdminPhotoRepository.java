@@ -7,7 +7,19 @@ import java.util.UUID;
 
 public interface AdminPhotoRepository {
 
-    AdminPhotoPage findPage(int page, int size);
+    default AdminPhotoPage findPage(int page, int size) {
+        return findPage(page, size, PhotoFilter.ALL);
+    }
+
+    AdminPhotoPage findPage(int page, int size, PhotoFilter filter);
+
+    void editBatch(BatchEdit edit);
+
+    java.util.List<UploadInfo> inventory();
+
+    default boolean containsAll(java.util.Set<UUID> ids) {
+        return ids.stream().allMatch(id -> findAssetIdentityByPhotoId(id).isPresent());
+    }
 
     Optional<Photo> findById(UUID id);
 

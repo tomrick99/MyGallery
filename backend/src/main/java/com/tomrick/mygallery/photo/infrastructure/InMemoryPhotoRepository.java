@@ -1,5 +1,6 @@
 package com.tomrick.mygallery.photo.infrastructure;
 
+import com.tomrick.mygallery.collection.MemoryCollectionRepository;
 import com.tomrick.mygallery.photo.admin.domain.AdminPhotoPage;
 import com.tomrick.mygallery.photo.admin.domain.AdminPhotoCreate;
 import com.tomrick.mygallery.photo.admin.domain.AdminPhotoRepository;
@@ -24,11 +25,47 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import com.tomrick.mygallery.photo.admin.domain.BatchEdit;
+import com.tomrick.mygallery.photo.admin.domain.PhotoFilter;
+import com.tomrick.mygallery.photo.admin.domain.UploadInfo;
+import com.tomrick.mygallery.photo.admin.application.AdminPhotoNotFoundException;
+import com.tomrick.mygallery.collection.CollectionRepository;
+import java.util.Set;
 import java.util.UUID;
 
 @Repository
 @Profile("memory")
 public class InMemoryPhotoRepository implements PhotoRepository, AdminPhotoRepository {
+
+    private final MemoryCollectionRepository collections;
+    private final Map<UUID, UploadInfo> uploads = new HashMap<>();
+
+    @Override
+    public synchronized List<UploadInfo> inventory() {
+        return List.copyOf(uploads.values());
+    }
+
+    @Override
+    public synchronized void editBatch(BatchEdit edit) {
+        if (!assetIdentities.keySet().containsAll(edit.photoIds())) throw new AdminPhotoNotFoundException();
+        photos.replaceAll(p -> !edit.photoIds().contains(p.id()) ? p : updatedPhoto(p, new AdminPhotoUpdate(
+                p.title(), edit.takenAt() == null ? p.takenAt() : edit.takenAt(),
+                edit.location() == null ? p.location() : edit.location(),
+                edit.featured() == null ? p.featured() : edit.featured(),
+                edit.visibility() == null ? p.visibility() : edit.visibility(),
+                edit.camera() == null ? p.camera() : edit.camera(),
+                edit.lens() == null ? p.lens() : edit.lens(),
+                p.focalLength(), p.aperture(), p.shutterSpeed(), p.iso(), p.description())));
+    }
+
+    public InMemoryPhotoRepository(MemoryCollectionRepository collections) {
+        this.collections = collections;
+    }
+
+    @Override
+    public synchronized List<Photo> findPublicByIds(java.util.Set<UUID> ids) {
+        return findAllPublic().stream().filter(photo -> ids.contains(photo.id())).toList();
+    }
 
     private static final String DERIVATIVE_BASE_URL =
             "https://images.example.test/mygallery/development-derivatives/";
@@ -184,8 +221,18 @@ public class InMemoryPhotoRepository implements PhotoRepository, AdminPhotoRepos
     }
 
     @Override
-    public synchronized AdminPhotoPage findPage(int page, int size) {
+    public synchronized AdminPhotoPage findPage(int page, int size, PhotoFilter filter) {
+        Set<UUID> members = filter.collectionId() == null ? null : collections.list(false, null).stream()
+                .filter(c -> c.id().equals(filter.collectionId())).map(CollectionRepository.Collection::photoIds)
+                .findFirst().orElse(Set.of());
+        String term = filter.q().toLowerCase(java.util.Locale.ROOT);
         List<Photo> sortedPhotos = photos.stream()
+                .filter(p -> members == null || members.contains(p.id()))
+                .filter(p -> filter.visibility() == null || filter.visibility() == p.visibility())
+                .filter(p -> filter.featured() == null || filter.featured() == p.featured())
+                .filter(p -> term.isEmpty() || java.util.stream.Stream.of(p.title(), p.location(), p.camera(),
+                        p.lens(), p.description(), p.takenAt().toString(), p.id().toString())
+                        .anyMatch(s -> s != null && s.toLowerCase(java.util.Locale.ROOT).contains(term)))
                 .sorted(NEWEST_FIRST)
                 .toList();
         long offset = (long) page * size;
@@ -238,7 +285,13 @@ public class InMemoryPhotoRepository implements PhotoRepository, AdminPhotoRepos
                 create.iso(),
                 create.description()
         );
-        photos.add(photo);
+        synchronized (collections) {
+            var existing = collections.list(false, null).stream().map(CollectionRepository.Collection::id).toList();
+            if (!existing.containsAll(create.collectionIds())) throw new CollectionRepository.Missing();
+            for (UUID id : create.collectionIds()) collections.changeMembers(id, Set.of(photo.id()), true);
+            uploads.put(photo.id(), new UploadInfo(photo.id(), create.verifiedBytes(), create.fileHash(), create.visualHash()));
+            photos.add(photo);
+        }
         assetIdentities.put(photo.id(), create.cloudinaryPublicId());
         return photo;
     }
@@ -269,6 +322,8 @@ public class InMemoryPhotoRepository implements PhotoRepository, AdminPhotoRepos
         boolean removed = photos.removeIf(photo -> photo.id().equals(id));
         if (removed) {
             assetIdentities.remove(id);
+            collections.forgetPhoto(id);
+            uploads.remove(id);
         }
         return removed;
     }

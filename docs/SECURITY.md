@@ -609,3 +609,9 @@ Actuator exposure remains limited to sanitized health.
 All `/api/v1/admin/music/**` operations are restricted to the existing admin role. State-changing requests continue through the existing CSRF and exact-origin protections. The public daily-selection endpoint exposes only enabled, ready track metadata and a playback URL; it receives random-selection history IDs without a visitor identifier. The browser keeps that history locally and does not use a fingerprint or account.
 
 Audio upload is limited server-side to MP3/WAV declarations up to 20 MiB and requires an authenticated admin plus an explicit authorization attestation. The Cloudinary profile signs a fixed authenticated namespace and validates the stored asset's identity, format, size and audio stream before marking it ready. Configure and verify the dedicated upload preset and access rules before deployment. The authorization checkbox records the admin's attestation; it is not an independent rights check. No production Cloudinary or database configuration is changed by this implementation.
+
+## V1.3 collection and upload boundaries
+
+Only published collections are public. Counts, covers and Lightbox lists are derived from PUBLIC photographs. Unknown and unpublished slugs share the same 404 response. Administrative collection changes, batch photo edits and inventory access use the existing admin session. Writes require CSRF protection. Removing a membership never calls the asset deletion gateway.
+
+The browser reads a limited set of capture fields with GPS disabled. Client file and visual hashes support warnings only. They never authorize access or trigger deletion. Only provider-verified original sizes contribute to the reported total. See the [V1.3 verification and limitations](V1.3.md).

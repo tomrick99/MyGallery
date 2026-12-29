@@ -97,6 +97,11 @@ public class PhotoQueryService {
         return new ArchiveYearResponse(year, photoCount, months);
     }
 
+    public List<PhotoSummaryResponse> findPublicByIds(java.util.Set<UUID> ids) {
+        if (ids.isEmpty()) return List.of();
+        return photoRepository.findPublicByIds(ids).stream().sorted(NEWEST_FIRST).map(this::toSummary).toList();
+    }
+
     private PhotoSummaryResponse toSummary(Photo photo) {
         return new PhotoSummaryResponse(
                 photo.id(),

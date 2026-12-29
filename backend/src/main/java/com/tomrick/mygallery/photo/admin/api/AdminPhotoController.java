@@ -22,6 +22,11 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.net.URI;
 import java.util.UUID;
+import java.util.List;
+import com.tomrick.mygallery.photo.admin.api.dto.BatchEditRequest;
+import com.tomrick.mygallery.photo.admin.domain.PhotoFilter;
+import com.tomrick.mygallery.photo.admin.domain.UploadInfo;
+import com.tomrick.mygallery.photo.domain.PhotoVisibility;
 
 @RestController
 @RequestMapping("/api/v1/admin/photos")
@@ -44,9 +49,24 @@ public class AdminPhotoController {
     @GetMapping
     public ResponseEntity<AdminPhotoPageResponse> getPhotos(
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "24") int size
+            @RequestParam(defaultValue = "24") int size,
+            @RequestParam(defaultValue = "") String q,
+            @RequestParam(required = false) PhotoVisibility visibility,
+            @RequestParam(required = false) Boolean featured,
+            @RequestParam(required = false) UUID collectionId
     ) {
-        return noStore(adminPhotoService.findPage(page, size));
+        return noStore(adminPhotoService.findPage(page, size, new PhotoFilter(q.strip(), visibility, featured, collectionId)));
+    }
+
+    @GetMapping("/inventory")
+    public ResponseEntity<List<UploadInfo>> inventory() {
+        return noStore(adminPhotoService.inventory());
+    }
+
+    @PutMapping("/batch")
+    public ResponseEntity<Void> editBatch(@Valid @RequestBody BatchEditRequest request) {
+        adminPhotoService.editBatch(request.toEdit());
+        return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
     }
 
     @GetMapping("/{id}")
