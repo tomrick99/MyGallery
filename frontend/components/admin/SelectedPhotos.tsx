@@ -76,7 +76,6 @@ export default function SelectedPhotos({ ids, collections, onClose, onSaved }: {
         </form>
       ) : (
         <>
-          <p className={styles.dialogText}>Collection membership never changes visibility. Only add black-and-white photographs to Monochrome.</p>
           {collections.map(c => {
             const included = ids.filter(id => c.photoIds.includes(id)).length;
             return (

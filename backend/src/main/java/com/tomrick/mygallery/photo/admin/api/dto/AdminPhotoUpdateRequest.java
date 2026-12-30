@@ -8,6 +8,8 @@ import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Map;
+import java.util.UUID;
 
 public record AdminPhotoUpdateRequest(
         @Size(max = 200) String title,
@@ -21,10 +23,14 @@ public record AdminPhotoUpdateRequest(
         @Positive BigDecimal aperture,
         @Positive BigDecimal shutterSpeedSeconds,
         @Positive Integer iso,
-        @Size(max = 5000) String description
+        @Size(max = 5000) String description,
+        @Size(max = 100) Map<@NotNull UUID, @NotNull Boolean> collectionChanges,
+        Boolean membershipsOnly
 ) {
 
     public AdminPhotoUpdateRequest {
+        membershipsOnly = Boolean.TRUE.equals(membershipsOnly);
+        if (collectionChanges == null) collectionChanges = Map.of();
         title = normalizeOptional(title);
         location = normalizeOptional(location);
         camera = normalizeOptional(camera);

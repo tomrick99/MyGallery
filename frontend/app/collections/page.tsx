@@ -15,7 +15,7 @@ export default async function CollectionsPage() {
         <Link key={slug} className={styles.entry} href={"/collections/" + slug}>
           <div>
             <span className={styles.label}>{String(index + 1).padStart(2, "0")} / {photoCount} {photoCount === 1 ? "frame" : "frames"}</span>
-            <h2>{name} <span aria-hidden>↗</span></h2>
+            <h2>{name}</h2>
             {description && <p className={styles.note}>{description}</p>}
           </div>
           {cover && (

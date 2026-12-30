@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import { useState, useEffect, type FormEvent } from "react";
 import type { AdminCollection, AdminPhotoPage } from "@/types/admin";
 import { deleteCollection, listPhotos, saveCollection } from "@/lib/api/admin-client";
@@ -57,6 +58,7 @@ export default function CollectionManager({ collections, onClose, onSaved }: {
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const router = useRouter();
   const [editing, setEditing] = useState<AdminCollection | null | undefined>();
   const [cover, setCover] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -72,6 +74,7 @@ export default function CollectionManager({ collections, onClose, onSaved }: {
     setBusy(true);
     try {
       await action();
+      router.refresh();
       onSaved();
     } catch (e) {
       setError(describeAdminError(e));
@@ -82,23 +85,26 @@ export default function CollectionManager({ collections, onClose, onSaved }: {
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy || editing === undefined) return;
     const form = new FormData(event.currentTarget);
-    void run(() => saveCollection(editing?.id ?? null, {
-      name: String(form.get("name")).trim(),
-      slug: String(form.get("slug")),
+    const name = String(form.get("name")).trim();
+    if (!name) return setError("Enter a collection name.");
+    const submitter = (event.nativeEvent as SubmitEvent).submitter;
+    const published = editing ? form.has("published") : submitter?.getAttribute("value") === "publish";
+    void run(() => saveCollection(editing, {
+      name,
       description: String(form.get("description")).trim() || null,
-      sortOrder: Number(form.get("order")),
-      published: form.has("published"),
+      sortOrder: editing ? Number(form.get("order")) : Math.min(999999, (collections.at(-1)?.sortOrder ?? -1) + 1),
+      published,
       coverPhotoId: cover,
-    }));
+    }, collections));
   }
 
   return (
     <AdminModal label="Collections" onClose={onClose} busy={busy} wide>
-      <h2 className={styles.dialogTitle}>Collections</h2>
+      <h2 className={styles.dialogTitle}>{editing === undefined ? "Collections" : editing ? "Edit collection" : "New collection"}</h2>
       {editing === undefined ? (
         <>
-          <p className={styles.dialogText}>Select photographs in the archive to add or remove them.</p>
           {collections.map(c => (
             <div key={c.id} className={styles.musicRow}>
               <div>{c.sortOrder} · {c.name} · {c.photoIds.length} frames · {c.published ? "Published" : "Draft"}</div>
@@ -114,22 +120,26 @@ export default function CollectionManager({ collections, onClose, onSaved }: {
         <form onSubmit={submit}>
           <fieldset disabled={busy} className={styles.musicForm}>
             <Field label="Name"><input className={styles.input} name="name" required maxLength={120} defaultValue={editing?.name} /></Field>
-            <Field label="Slug · lowercase letters, numbers and hyphens">
-              <input className={styles.input} name="slug" required pattern="[a-z0-9]+(-[a-z0-9]+)*" maxLength={100} defaultValue={editing?.slug} />
-            </Field>
-            <Field label="Description">
+            <Field label="Description (optional)">
               <textarea className={styles.textarea} name="description" maxLength={2000} defaultValue={editing?.description ?? ""} />
             </Field>
-            <Field label="Sort order · lowest first">
-              <input className={styles.input} type="number" name="order" min={0} max={999999} required defaultValue={editing?.sortOrder ?? collections.length} />
-            </Field>
-            <label className={styles.checkboxField}>
-              <input type="checkbox" name="published" defaultChecked={editing?.published} /> Published
-            </label>
-            {editing && <CoverPicker collection={editing} value={cover} onChange={setCover} />}
+            {editing && (
+              <>
+                <Field label="Sort order · lowest first">
+                  <input className={styles.input} type="number" name="order" min={0} max={999999} required defaultValue={editing?.sortOrder ?? collections.length} />
+                </Field>
+                <label className={styles.checkboxField}>
+                  <input type="checkbox" name="published" defaultChecked={editing?.published} /> Published
+                </label>
+                <CoverPicker collection={editing} value={cover} onChange={setCover} />
+              </>
+            )}
             {error && <p role="alert" className={styles.errorBanner}>{error}</p>}
             <div className={styles.editorActions}>
-              <button className={styles.primaryButton}>Save collection</button>
+              <button type="submit" value="publish" className={styles.primaryButton}>
+                {editing ? "Save changes" : "Create & publish"}
+              </button>
+              {!editing && <button type="submit" value="draft" className={styles.ghostButton}>Save draft</button>}
               <button type="button" className={styles.ghostButton} onClick={() => choose()}>Cancel</button>
               {editing && (
                 <button type="button" className={styles.dangerButton} onClick={() => {

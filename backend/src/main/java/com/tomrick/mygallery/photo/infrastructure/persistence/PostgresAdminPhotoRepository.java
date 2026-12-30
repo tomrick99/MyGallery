@@ -126,9 +126,14 @@ public class PostgresAdminPhotoRepository implements AdminPhotoRepository {
 
     @Override
     @Transactional
-    public Optional<Photo> update(UUID id, AdminPhotoUpdate update) {
+    public Optional<Photo> update(UUID id, Optional<AdminPhotoUpdate> metadata,
+                                  java.util.Map<UUID, Boolean> changes) {
         return entityRepository.findById(id).map(entity -> {
-            entity.updateMetadata(
+            // Lock collections in the same order as upload creation.
+            for (UUID collection : changes.keySet().stream().sorted().toList()) {
+                collections.changeMembers(collection, Set.of(id), changes.get(collection));
+            }
+            metadata.ifPresent(update -> entity.updateMetadata(
                     update.title(),
                     update.takenAt(),
                     update.location(),
@@ -141,7 +146,7 @@ public class PostgresAdminPhotoRepository implements AdminPhotoRepository {
                     update.shutterSpeedSeconds(),
                     update.iso(),
                     update.description()
-            );
+            ));
             return toDomain(entity);
         });
     }

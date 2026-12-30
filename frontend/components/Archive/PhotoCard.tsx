@@ -1,4 +1,5 @@
 import Image from "next/image";
+import type { CSSProperties } from "react";
 import type { PhotoSummary } from "@/types/photo";
 import type { ArchiveVariant } from "@/lib/photos/layoutVariant";
 import { photoAltText, photoCaptionText } from "@/lib/photos/display";
@@ -27,7 +28,11 @@ export default function PhotoCard({
   const alt = photoAltText(photo);
 
   return (
-    <figure className={`${styles.card} ${styles[variant]}`}>
+    <figure
+      className={`${styles.card} ${styles[variant]}`}
+      data-orientation={photo.orientation}
+      style={{ "--photo-ratio": photo.aspectRatio } as CSSProperties}
+    >
       <div className={styles.frame}>
         <Image
           src={photo.image.cardUrl}

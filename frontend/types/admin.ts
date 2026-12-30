@@ -32,6 +32,7 @@ export interface AdminPhoto {
   aperture: string | null;
   /** Display-formatted, e.g. "1/250 s" or "2 s". */
   shutterSpeed: string | null;
+  shutterSpeedSeconds: number | null;
   iso: number | null;
   description: string | null;
 }

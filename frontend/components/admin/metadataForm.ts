@@ -58,7 +58,7 @@ export function metadataValuesFromPhoto(photo: AdminPhoto): MetadataFormValues {
     lens: photo.lens ?? "",
     focalLengthMm: toInputValue(parseFocalLength(photo.focalLength)),
     aperture: toInputValue(parseAperture(photo.aperture)),
-    shutterSpeedSeconds: toInputValue(parseShutterSpeed(photo.shutterSpeed)),
+    shutterSpeedSeconds: toInputValue(photo.shutterSpeedSeconds ?? parseShutterSpeed(photo.shutterSpeed)),
     iso: photo.iso === null ? "" : String(photo.iso),
     description: photo.description ?? "",
   };

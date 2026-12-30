@@ -78,7 +78,8 @@ public class AdminPhotoService {
                 request.description()
         );
 
-        return adminPhotoRepository.update(id, update)
+        return adminPhotoRepository.update(id, request.membershipsOnly()
+                        ? java.util.Optional.empty() : java.util.Optional.of(update), request.collectionChanges())
                 .map(AdminPhotoService::toResponse)
                 .orElseThrow(AdminPhotoNotFoundException::new);
     }
@@ -113,6 +114,7 @@ public class AdminPhotoService {
                 formatDecimal(photo.focalLength(), "", " mm"),
                 formatDecimal(photo.aperture(), "f/", ""),
                 formatShutterSpeed(photo.shutterSpeed()),
+                photo.shutterSpeed(),
                 photo.iso(),
                 photo.description()
         );

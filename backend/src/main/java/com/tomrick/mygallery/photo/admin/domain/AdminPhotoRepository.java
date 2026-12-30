@@ -27,7 +27,12 @@ public interface AdminPhotoRepository {
 
     Photo create(AdminPhotoCreate create);
 
-    Optional<Photo> update(UUID id, AdminPhotoUpdate update);
+    default Optional<Photo> update(UUID id, AdminPhotoUpdate update) {
+        return update(id, Optional.of(update), java.util.Map.of());
+    }
+
+    Optional<Photo> update(UUID id, Optional<AdminPhotoUpdate> metadata,
+                           java.util.Map<UUID, Boolean> collectionChanges);
 
     Optional<PhotoAssetIdentity> findAssetIdentityByPhotoId(UUID id);
 

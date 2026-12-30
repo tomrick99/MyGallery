@@ -176,7 +176,7 @@ class AdminPhotoCreationServiceTests {
         }
 
         @Override
-        public Optional<Photo> update(UUID id, AdminPhotoUpdate update) {
+        public Optional<Photo> update(UUID id, Optional<AdminPhotoUpdate> update, java.util.Map<UUID, Boolean> changes) {
             throw new UnsupportedOperationException();
         }
 

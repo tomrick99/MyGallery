@@ -12,10 +12,11 @@ import styles from "./admin.module.css";
 export default function AdminPhotoGrid({
   photos,
   onEdit,
-  selected,
+  selecting, selected,
   onToggle,
 }: {
   photos: AdminPhoto[];
+  selecting: boolean;
   selected: string[];
   onToggle: (id: string) => void;
   onEdit: (photo: AdminPhoto) => void;
@@ -24,19 +25,16 @@ export default function AdminPhotoGrid({
     <div className={styles.grid} role="list">
       {photos.map((photo) => (
         <div role="listitem" key={photo.id}>
-          <label className={styles.selectPhoto}>
-            <input type="checkbox" checked={selected.includes(photo.id)}
-              disabled={selected.length >= 100 && !selected.includes(photo.id)}
-              onChange={() => onToggle(photo.id)} aria-label={`Select ${photoCaptionText(photo)}`} />
-            Select
-          </label>
           <button
             type="button"
             className={styles.card}
-            onClick={() => onEdit(photo)}
-            aria-label={`Edit ${photoCaptionText(photo)}`}
+            onClick={() => selecting ? onToggle(photo.id) : onEdit(photo)}
+            disabled={selecting && selected.length >= 100 && !selected.includes(photo.id)}
+            aria-pressed={selecting ? selected.includes(photo.id) : undefined}
+            aria-label={`${selecting ? "Select" : "Edit"} ${photoCaptionText(photo)}`}
           >
             <span className={styles.cardFrame}>
+              {selecting && <span className={styles.checkmark} aria-hidden="true" />}
               <Image
                 src={photo.image.thumbnailUrl}
                 alt={photoAltText(photo)}

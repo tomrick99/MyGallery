@@ -1,5 +1,6 @@
 import PhotoLightboxTrigger from "@/components/Lightbox/PhotoLightboxTrigger";
 import Image from "next/image";
+import type { CSSProperties } from "react";
 import type { PhotoSummary } from "@/types/photo";
 import { photoAltText, photoCaptionText } from "@/lib/photos/display";
 import styles from "./Hero.module.css";
@@ -45,7 +46,10 @@ export default function Hero({
         </p>
       </div>
       {heroPhoto ? (
-        <figure className={styles.figure}>
+        <figure
+          className={styles.figure}
+          style={{ "--photo-ratio": heroPhoto.aspectRatio } as CSSProperties}
+        >
           <div className={styles.frame}>
             <Image
               src={heroPhoto.image.displayUrl}

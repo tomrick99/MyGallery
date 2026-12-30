@@ -109,6 +109,8 @@ MyGallery/
 
 ## Documentation
 
+**Simplicity First** is mandatory for the public site and admin. Read the [design principles and phased roadmap](docs/SIMPLICITY_FIRST.md) before planning or implementing a release.
+
 | Document | Purpose |
 |---|---|
 | [Product Requirements](docs/PRD.md) | Product goals, scope, information architecture, and Photography First principles |
@@ -128,16 +130,16 @@ Step 1 — Visual Direction       ✅
 Step 2 — Product Definition     ✅
 Step 3 — Technical Design       ✅
 Step 4 — Repository Rules       ✅
-Step 5 — Implementation         V1.3 pending device acceptance
+Step 5 — Implementation         V1.3 release candidate; core device acceptance complete
 ```
 
 The Next.js frontend and Spring Boot backend are implemented. V1.3 builds on the V1.2.1 mobile player fix. See the [V1.3 implementation and acceptance report](docs/V1.3.md) and [changelog](docs/CHANGELOG.md).
 
 ### V1.3 — Collections & Management
 
-Open `/collections` to browse published exhibitions. The homepage continues to include every public photograph. **Monochrome** starts empty. In `/admin`, select black-and-white photographs, choose **Organize / edit**, then **Add to Monochrome**. Adding an existing photograph to another collection reuses the same asset. Removing it leaves the original and its other memberships intact.
+Open `/collections` to browse published exhibitions. The homepage continues to include every public photograph. **Monochrome** starts empty. In `/admin`, open a black-and-white photograph, check **Monochrome** and save. For multiple photographs, use **Select → Organize / edit**. Adding an existing photograph to another collection reuses the same asset. Removing it leaves the original and its other memberships intact.
 
-The **Collections** editor manages publication, display order and covers. Uploads support collection assignment, editable EXIF suggestions and duplicate warnings. Verified storage totals exclude unknown sizes. PostgreSQL requires both Flyway V5 and V6. No legacy photo backfill or new dependency is required.
+The **Collections** editor manages publication, display order and covers. [Local simulated uploads](docs/V1.3.md#本地模拟上传) use temporary memory storage and never contact Cloudinary. Uploads support collection assignment, editable EXIF suggestions and duplicate warnings. Verified storage totals exclude unknown sizes. PostgreSQL requires both Flyway V5 and V6. No legacy photo backfill or new dependency is required.
 
 ## Development Workflow
 

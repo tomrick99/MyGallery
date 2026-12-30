@@ -12,8 +12,6 @@
   margin-bottom: 10vh;
 }
 
-.intro .title { margin-top: 3vh; }
-
 .label {
   font-size: 11px;
   letter-spacing: .2em;
@@ -21,8 +19,6 @@
   text-transform: uppercase;
   text-decoration: none;
 }
-
-.label:hover { color: var(--color-text); }
 
 .note {
   margin-top: 24px;
@@ -51,13 +47,11 @@
   letter-spacing: -.03em;
 }
 
-.entry h2 span {
-  font: 400 .38em var(--font-sans);
-  vertical-align: super;
-  color: var(--color-muted);
+.entry:hover h2, .entry:focus-visible h2 {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: .15em;
 }
-
-.entry:hover h2 span { color: var(--color-text); }
 
 .entry img {
   width: 100%;

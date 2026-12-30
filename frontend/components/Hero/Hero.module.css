@@ -4,11 +4,12 @@
    ============================================================ */
 
 .hero {
+  --page-inset: 48px;
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
   gap: 48px;
   align-items: end;
-  padding: 8vh 48px 12vh;
+  padding: 8vh var(--page-inset) 12vh;
   min-height: 78vh;
 }
 
@@ -110,10 +111,11 @@
 
 @media (max-width: 860px) {
   .hero {
+    --page-inset: 24px;
     grid-template-columns: 1fr;
     gap: 6vh;
     align-items: start;
-    padding: 6vh 24px 10vh;
+    padding: 6vh var(--page-inset) 10vh;
     min-height: auto;
   }
 
@@ -137,5 +139,33 @@
 
   .frame {
     height: 52vh;
+  }
+}
+
+/* A stable viewport keeps the photograph still as Safari's toolbar moves. */
+@media (orientation: landscape) and (pointer: coarse) and (max-height: 540px) {
+  .hero {
+    padding-left: max(var(--page-inset), env(safe-area-inset-left));
+    padding-right: max(var(--page-inset), env(safe-area-inset-right));
+  }
+
+  .figure {
+    justify-self: center;
+    width: min(100%, calc(64svh * var(--photo-ratio)));
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .frame {
+    height: auto;
+    aspect-ratio: var(--photo-ratio);
+  }
+
+  .image {
+    object-fit: contain;
+  }
+
+  .frame:hover .image {
+    transform: none;
   }
 }

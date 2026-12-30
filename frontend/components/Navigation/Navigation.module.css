@@ -1,5 +1,6 @@
 .nav {
   display: flex;
+  justify-content: flex-end;
   gap: clamp(16px, 3vw, 48px);
   align-items: baseline;
   padding: 24px 48px 0;
@@ -15,12 +16,12 @@
   text-decoration: none;
 }
 
-.nav a:first-child {
+.nav .brand {
   margin-right: auto;
   font-weight: 600;
 }
 
-.nav a:first-child, .nav a:hover, .nav a[aria-current] {
+.nav .brand, .nav a:hover, .nav a[aria-current] {
   color: var(--color-text);
 }
 

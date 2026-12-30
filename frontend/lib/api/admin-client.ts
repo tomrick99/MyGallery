@@ -15,6 +15,7 @@
  *   credentials
  */
 
+import { collectionSlug } from "@/lib/admin/collectionSlug";
 import type {
   AdminCollection,
   CollectionInput,
@@ -249,9 +250,30 @@ export const batchEdit = (photoIds: string[], fields: SharedMetadata) =>
 
 const collectionsPath = "/api/v1/admin/collections";
 export const listCollections = () => request<AdminCollection[]>(collectionsPath);
-export const saveCollection = (id: string | null, input: CollectionInput) =>
-  id ? mutation<void>(collectionsPath + "/" + encodeURIComponent(id), "PUT", input)
-    : mutation<{id: string}>(collectionsPath, "POST", input);
+export async function saveCollection(
+  existing: AdminCollection | null,
+  input: Omit<CollectionInput, "slug">,
+  collections: AdminCollection[],
+) {
+  if (existing) {
+    return mutation<void>(collectionsPath + "/" + encodeURIComponent(existing.id), "PUT",
+      { ...input, slug: existing.slug });
+  }
+
+  const taken = new Set(collections.map(c => c.slug));
+  for (let attempt = 0; ; attempt++) {
+    const slug = collectionSlug(input.name, taken);
+    try {
+      return await mutation<{ id: string }>(collectionsPath, "POST", { ...input, slug });
+    } catch (error) {
+      // Another tab may have claimed the same address since the dashboard loaded.
+      if (!(error instanceof AdminApiError) || error.code !== "COLLECTION_CONFLICT" || attempt >= 2) throw error;
+      const latest = await listCollections();
+      if (!latest.some(c => c.slug === slug)) throw error;
+      latest.forEach(c => taken.add(c.slug));
+    }
+  }
+}
 export const deleteCollection = (id: string) =>
   mutation<void>(collectionsPath + "/" + encodeURIComponent(id), "DELETE");
 export const changeMembers = (id: string, photoIds: string[], add: boolean) =>
@@ -259,7 +281,7 @@ export const changeMembers = (id: string, photoIds: string[], add: boolean) =>
 
 export function updatePhoto(
   id: string,
-  input: PhotoMetadataInput,
+  input: PhotoMetadataInput & { collectionChanges: Record<string, boolean>; membershipsOnly: boolean },
 ): Promise<AdminPhoto> {
   return mutation<AdminPhoto>(
     `/api/v1/admin/photos/${encodeURIComponent(id)}`,
@@ -302,17 +324,30 @@ export function createPhoto(input: CreatePhotoInput): Promise<AdminPhoto> {
  * Sends exactly the fields signed by Spring — nothing extra, nothing signed
  * in the browser, no Spring credentials.
  */
-export function uploadToCloudinary(
+export const localMediaPreview = process.env.NEXT_PUBLIC_LOCAL_MEDIA === "true";
+
+export function uploadPhotoBytes(
   signature: UploadSignature,
   file: File,
   onProgress: (percent: number) => void,
 ): Promise<void> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open(
-      "POST",
-      `https://api.cloudinary.com/v1_1/${signature.cloudName}/${signature.resourceType}/upload`,
-    );
+    if (localMediaPreview) {
+      if (!csrfToken || signature.cloudName !== "development-cloud") {
+        reject(new AdminApiError("Local preview configuration mismatch.", 0, "PREVIEW_CONFIGURATION"));
+        return;
+      }
+      xhr.open("POST", "/_preview/upload");
+      xhr.setRequestHeader(csrfToken.headerName, csrfToken.token);
+      xhr.setRequestHeader("X-Preview-Ticket", signature.signature);
+    } else {
+      if (signature.cloudName === "development-cloud") {
+        reject(new AdminApiError("Photo uploads require the local simulator or a configured media provider.", 0, "PREVIEW_CONFIGURATION"));
+        return;
+      }
+      xhr.open("POST", `https://api.cloudinary.com/v1_1/${signature.cloudName}/${signature.resourceType}/upload`);
+    }
 
     xhr.upload.onprogress = (event) => {
       if (event.lengthComputable) {
@@ -321,27 +356,17 @@ export function uploadToCloudinary(
         );
       }
     };
+    const failed = () => reject(new AdminApiError("Photo transfer failed.", xhr.status,
+      localMediaPreview ? "PREVIEW_UPLOAD_FAILED" : "CLOUDINARY_UPLOAD_FAILED"));
     xhr.onload = () => {
       if (xhr.status >= 200 && xhr.status < 300) {
         resolve();
       } else {
-        reject(
-          new AdminApiError(
-            "Cloudinary upload failed.",
-            xhr.status,
-            "CLOUDINARY_UPLOAD_FAILED",
-          ),
-        );
+        failed();
       }
     };
-    xhr.onerror = () =>
-      reject(
-        new AdminApiError(
-          "Cloudinary upload failed.",
-          0,
-          "CLOUDINARY_UPLOAD_FAILED",
-        ),
-      );
+    xhr.onerror = failed;
+    xhr.onabort = failed;
 
     const form = new FormData();
     form.append("file", file);

@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import PhotoCard from "@/components/Archive/PhotoCard";
 import LightboxProvider from "@/components/Lightbox/LightboxProvider";
@@ -15,12 +14,11 @@ export default async function ExhibitionPage({ params }: { params: Promise<{ slu
   return (
     <>
       <header className={styles.intro}>
-        <Link href="/collections" className={styles.label}>← Collections</Link>
         <h1 className={styles.title}>{name}</h1>
         {description && <p className={styles.note}>{description}</p>}
       </header>
       {photos.length === 0 ? (
-        <p className={styles.label}>No photographs on view yet</p>
+        <p className={styles.label}>No photographs yet</p>
       ) : (
         <LightboxProvider photos={photos}>
           <div className={styles.gallery}>

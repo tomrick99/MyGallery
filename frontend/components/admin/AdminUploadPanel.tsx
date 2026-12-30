@@ -6,7 +6,8 @@ import {
   AdminApiError,
   createPhoto,
   requestUploadSignature,
-  uploadToCloudinary,
+  uploadPhotoBytes,
+  localMediaPreview,
 } from "@/lib/api/admin-client";
 import { duplicate, fingerprint } from "@/lib/admin/duplicates";
 import { captureFields, readCapture } from "@/lib/admin/exif";
@@ -17,6 +18,7 @@ import {
   resolveMimeType,
   type QueueItem,
 } from "./uploadQueue";
+import CollectionChoices from "./CollectionChoices";
 import AdminModal from "./AdminModal";
 import styles from "./admin.module.css";
 
@@ -81,7 +83,7 @@ export default function AdminUploadPanel({
   };
 
   const warnings = useMemo(() => items.map((item, index) =>
-    duplicate(item, inventory, items.slice(0, index))
+    item.state === "done" ? null : duplicate(item, inventory, items.slice(0, index))
   ), [items, inventory]);
   const checking = items.some(item => item.checking);
 
@@ -101,6 +103,7 @@ export default function AdminUploadPanel({
         return;
       }
 
+      let stage = "Upload authorization";
       try {
         let publicId = item.uploadedPublicId;
 
@@ -122,13 +125,15 @@ export default function AdminUploadPanel({
           }
 
           patch(id, { state: "uploading", progress: 0 });
-          await uploadToCloudinary(signature, item.file, (percent) =>
+          stage = "File transfer";
+          await uploadPhotoBytes(signature, item.file, (percent) =>
             patch(id, { progress: percent }),
           );
           publicId = signature.publicId;
           patch(id, { uploadedPublicId: publicId });
         }
 
+        stage = "Save photo";
         patch(id, { state: "verifying" });
         await createPhoto({
           title: item.title.trim() === "" ? null : item.title.trim(),
@@ -154,8 +159,9 @@ export default function AdminUploadPanel({
           state: "error",
           error:
             err instanceof AdminApiError
-              ? describeAdminError(err)
-              : "Upload failed.",
+              ? stage === "File transfer" ? describeAdminError(err)
+                : `${stage} — ${err.status === 403 ? "Access denied (403). Refresh and sign in again." : describeAdminError(err)}`
+              : `${stage} failed. Try again.`,
         });
       }
     },
@@ -178,7 +184,7 @@ export default function AdminUploadPanel({
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (busy || pending.length === 0) return;
+    if (busy || pending.length === 0 || missingDates) return;
 
     if (checking) return;
     const matches = items.filter((item, index) => warnings[index] && !item.uploadedPublicId && pending.includes(item));
@@ -200,6 +206,7 @@ export default function AdminUploadPanel({
   return (
     <AdminModal label="Upload photos" busy={busy} onClose={onClose} wide>
       <form className={styles.uploadForm} onSubmit={submit}>
+        {localMediaPreview && <p className={styles.uploadSummary}>Local simulation · temporary photos only</p>}
         <div className={styles.uploadCommon}>
           <Field fileInput onFiles={addFiles} disabled={busy} />
           <label className={styles.checkboxField}>
@@ -225,21 +232,6 @@ export default function AdminUploadPanel({
           </label>
         </div>
 
-        <p className={styles.uploadSummary}>
-          Duplicate checks cover this queue and previously fingerprinted uploads. Review visual matches before uploading.
-        </p>
-        {collections.length > 0 && (
-          <fieldset className={styles.memberships} disabled={busy}>
-            <legend>Add this batch to collections · choose only black-and-white frames for Monochrome</legend>
-            {collections.map(c => (
-              <label key={c.id} className={styles.checkboxField}>
-                <input type="checkbox" checked={collectionIds.includes(c.id)} onChange={e =>
-                  setCollectionIds(e.target.checked ? [...collectionIds, c.id] : collectionIds.filter(id => id !== c.id))} />
-                {c.name}
-              </label>
-            ))}
-          </fieldset>
-        )}
         {items.length > 0 ? (
           <ul className={styles.queue}>
             {items.map((item, index) => (
@@ -284,12 +276,10 @@ export default function AdminUploadPanel({
                     />
                   </span>
                   {item.checking && <span>Checking file…</span>}
-                  {item.capture && !item.fileHash && <span>Exact check unavailable. Use HTTPS or localhost.</span>}
-                  {item.capture && !item.visualHash && <span>Visual comparison unavailable.</span>}
-                  {warnings[index] && <span className={styles.queueError}>{warnings[index]} · archive or earlier selection</span>}
+                  {warnings[index] && <span className={styles.queueError}>{warnings[index]}</span>}
                   {item.capture && (
                     <details className={styles.exif}>
-                      <summary>Review EXIF · {item.capture.camera || "Camera settings"}</summary>
+                      <summary>EXIF</summary>
                       <div className={styles.exifFields}>
                         {Object.entries(captureFields).map(([name, label]) => {
                           const key = name as keyof typeof captureFields;
@@ -297,7 +287,7 @@ export default function AdminUploadPanel({
                           return (
                             <label key={key} className={styles.field}>{label}
                               <input className={styles.input} type={numeric ? "number" : "text"}
-                                min={numeric ? 0.000000001 : undefined} step={key === "iso" ? 1 : "any"}
+                                min={key === "iso" ? 1 : numeric ? 0.000000001 : undefined} step={key === "iso" ? 1 : "any"}
                                 maxLength={key === "camera" ? 150 : 200}
                                 disabled={busy || item.state === "done"} value={item.capture?.[key] ?? ""}
                                 onChange={e => patch(item.id, { capture: { ...item.capture, [key]: e.target.value } })} />
@@ -370,11 +360,10 @@ export default function AdminUploadPanel({
               </li>
             ))}
           </ul>
-        ) : (
-          <p className={styles.stateText}>
-            Select one or more photographs to begin.
-          </p>
-        )}
+        ) : null}
+
+        <CollectionChoices collections={collections} selected={collectionIds}
+          onChange={setCollectionIds} disabled={busy} />
 
         {items.length > 0 && (doneCount > 0 || errorCount > 0) ? (
           <p className={styles.uploadSummary} aria-live="polite">
@@ -394,9 +383,9 @@ export default function AdminUploadPanel({
           <button
             type="submit"
             className={styles.primaryButton}
-            disabled={checking || busy || pending.length === 0}
+            disabled={checking || busy || pending.length === 0 || missingDates > 0}
           >
-            Upload {pending.length} photo{pending.length === 1 ? "" : "s"}
+            {pending.length ? `Upload ${pending.length} photo${pending.length === 1 ? "" : "s"}` : "Upload"}
           </button>
           <button
             type="button"
@@ -423,7 +412,7 @@ function Field({
   return (
     <label className={styles.field}>
       <span className={styles.fieldLabel}>
-        Files (JPEG / PNG / WebP / HEIC / HEIF, ≤ 50 MiB each)
+        Photos · 50 MiB max each
       </span>
       <input
         type="file"

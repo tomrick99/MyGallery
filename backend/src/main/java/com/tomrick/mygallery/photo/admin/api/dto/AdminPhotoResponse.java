@@ -24,6 +24,7 @@ public record AdminPhotoResponse(
         String focalLength,
         String aperture,
         String shutterSpeed,
+        java.math.BigDecimal shutterSpeedSeconds,
         Integer iso,
         String description
 ) {

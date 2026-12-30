@@ -38,6 +38,8 @@ export default function AdminDashboard({
   const [collections, setCollections] = useState<AdminCollection[]>([]);
   const [inventory, setInventory] = useState<UploadInfo[]>([]);
   const [filters, setFilters] = useState<PhotoFilters>({});
+  const [selecting, setSelecting] = useState(false);
+  const [showFilters, setShowFilters] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [managing, setManaging] = useState(false);
   const [organizing, setOrganizing] = useState(false);
@@ -98,19 +100,15 @@ export default function AdminDashboard({
           <h1 className={styles.dashboardTitle}>ARCHIVE MANAGEMENT</h1>
           <p className={styles.dashboardUser}>{username}</p>
         </div>
-        <nav className={styles.dashboardActions} aria-label="Admin actions">
+        <nav className={styles.adminNav} aria-label="Admin actions">
+          <button className={styles.primaryButton} onClick={() => setUploadOpen(true)}>
+            Upload Photo
+          </button>
           <button className={styles.ghostButton} onClick={() => setManaging(true)}>Collections</button>
           <button className={styles.ghostButton} onClick={() => setMusicOpen(true)}>Music library</button>
           <Link href="/" className={styles.ghostButton}>
             View Site
           </Link>
-          <button
-            type="button"
-            className={styles.primaryButton}
-            onClick={() => setUploadOpen(true)}
-          >
-            Upload Photo
-          </button>
           <button
             type="button"
             className={styles.ghostButton}
@@ -124,30 +122,37 @@ export default function AdminDashboard({
 
       {error ? <p className={styles.errorBanner}>{error}</p> : null}
 
-      <div className={styles.filters}>
+      <div className={styles.toolbar}>
         <input type="search" className={styles.input} aria-label="Search photos" maxLength={120}
-          placeholder="Search title, place, date, camera…" value={filters.q ?? ""}
+          placeholder="Search photos" value={filters.q ?? ""}
           onChange={e => filter("q", e.target.value)} />
-        <select aria-label="Filter collection" className={styles.input} value={filters.collectionId ?? ""}
-          onChange={e => filter("collectionId", e.target.value)}>
-          <option value="">All collections</option>
-          {collections.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </select>
-        <select aria-label="Filter visibility" className={styles.input} value={filters.visibility ?? ""}
-          onChange={e => filter("visibility", e.target.value)}>
-          <option value="">All visibility</option><option>PUBLIC</option><option>PRIVATE</option>
-        </select>
-        <select aria-label="Filter featured" className={styles.input} value={filters.featured ?? ""}
-          onChange={e => filter("featured", e.target.value)}>
-          <option value="">All frames</option><option value="true">Featured</option><option value="false">Not featured</option>
-        </select>
+        <button className={styles.textButton} aria-expanded={showFilters}
+          onClick={() => setShowFilters(!showFilters)}>
+          Filters{filters.collectionId || filters.visibility || filters.featured ? " · on" : ""}
+        </button>
+        <button className={styles.textButton} aria-pressed={selecting} onClick={() => {
+          setSelecting(!selecting);
+          setSelected([]);
+        }}>{selecting ? "Cancel" : "Select"}</button>
       </div>
-      <p className={styles.storage}>
-        {inventory.length
-          ? `Verified originals · ${inventory.reduce((sum, info) => sum + info.verifiedBytes, 0).toLocaleString()} bytes across ${inventory.length} photos. Excludes older originals without verified sizes and all derivatives.`
-          : "Storage unavailable · no verified file sizes yet."}
-      </p>
-      {data && data.items.length > 0 && (
+      {showFilters && (
+        <div className={styles.filters}>
+          <select aria-label="Filter collection" className={styles.input} value={filters.collectionId ?? ""}
+            onChange={e => filter("collectionId", e.target.value)}>
+            <option value="">Any collection</option>
+            {collections.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+          <select aria-label="Filter visibility" className={styles.input} value={filters.visibility ?? ""}
+            onChange={e => filter("visibility", e.target.value)}>
+            <option value="">All visibility</option><option>PUBLIC</option><option>PRIVATE</option>
+          </select>
+          <select aria-label="Filter featured" className={styles.input} value={filters.featured ?? ""}
+            onChange={e => filter("featured", e.target.value)}>
+            <option value="">All frames</option><option value="true">Featured</option><option value="false">Not featured</option>
+          </select>
+        </div>
+      )}
+      {selecting && data && data.items.length > 0 && (
         <div className={styles.selection}>
           <button className={styles.ghostButton} onClick={() =>
             setSelected(Array.from(new Set([...selected, ...data.items.map(photo => photo.id)])).slice(0, 100))
@@ -178,7 +183,7 @@ export default function AdminDashboard({
         </div>
       ) : (
         <>
-          <AdminPhotoGrid photos={data.items} onEdit={setEditing} selected={selected}
+          <AdminPhotoGrid photos={data.items} onEdit={setEditing} selecting={selecting} selected={selected}
             onToggle={id => setSelected(current => current.includes(id)
               ? current.filter(key => key !== id) : [...current, id])} />
           <div className={styles.pagination}>
@@ -205,6 +210,13 @@ export default function AdminDashboard({
         </>
       )}
 
+      <details className={styles.storage}>
+        <summary>Storage</summary>
+        <p>{inventory.length
+          ? `${inventory.reduce((sum, info) => sum + info.verifiedBytes, 0).toLocaleString()} bytes · ${inventory.length} verified originals. Excludes unknown sizes and derivatives.`
+          : "No verified file sizes yet."}</p>
+      </details>
+
       {managing && (
         <CollectionManager collections={collections} onClose={() => setManaging(false)} onSaved={() => {
           setManaging(false);
@@ -214,6 +226,7 @@ export default function AdminDashboard({
       {organizing && (
         <SelectedPhotos ids={selected} collections={collections} onClose={() => setOrganizing(false)} onSaved={() => {
           setOrganizing(false);
+          setSelecting(false);
           setSelected([]);
           void fetchPage(page);
         }} />
@@ -222,6 +235,7 @@ export default function AdminDashboard({
       {editing ? (
         <AdminPhotoEditor
           photo={editing}
+          collections={collections}
           onClose={() => setEditing(null)}
           onSaved={() => {
             setEditing(null);

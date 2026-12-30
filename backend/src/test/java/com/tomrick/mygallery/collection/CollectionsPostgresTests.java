@@ -58,6 +58,22 @@ class CollectionsPostgresTests {
     @Autowired PhotoQueryService photos;
 
     @Test
+    void emptyCollectionWithoutDescriptionIsPublicOnlyAfterPublishing() {
+        var id = UUID.randomUUID();
+        var slug = "summer-2";
+        collections.save(new Collection(id, "Summer", slug, null, 4, false, null, Set.of()), true);
+        assertTrue(collections.list(true, slug).isEmpty());
+        assertEquals(id, collections.list(false, slug).getFirst().id());
+
+        var published = new Collection(id, "夏天", slug, null, 4, true, null, Set.of());
+        collections.save(published, false);
+        assertEquals(published, collections.list(true, slug).getFirst());
+        assertThrows(CollectionRepository.Conflict.class, () -> collections.save(
+                new Collection(UUID.randomUUID(), "Summer", slug, null, 5, true, null, Set.of()), true));
+        assertEquals(List.of(published), collections.list(true, slug));
+    }
+
+    @Test
     void upgradePreservesExistingRowsAndCollectionOperationsNeverRewriteAssets() {
         assertEquals(before, jdbc.queryForList(SNAPSHOT, String.class));
         var mono = collections.list(true, "monochrome").getFirst();
@@ -72,6 +88,11 @@ class CollectionsPostgresTests {
         assertEquals(15, photos.findPublicByIds(collections.list(true, "monochrome").getFirst().photoIds()).size());
         collections.changeMembers(mono.id(), Set.of(cover), false);
         assertNull(collections.list(true, "monochrome").getFirst().coverPhotoId());
+        admin.update(cover, java.util.Optional.empty(), java.util.Map.of(mono.id(), true)).orElseThrow();
+        assertThrows(CollectionRepository.Missing.class, () -> admin.update(cover, java.util.Optional.empty(),
+                java.util.Map.of(mono.id(), false, UUID.fromString("70000000-0000-0000-0000-000000000000"), true)));
+        assertTrue(collections.list(true, "monochrome").getFirst().photoIds().contains(cover));
+        assertEquals(before, jdbc.queryForList(SNAPSHOT, String.class));
         collections.delete(mono.id());
         assertEquals(ids, collections.list(true, "test").getFirst().photoIds());
         assertEquals(before, jdbc.queryForList(SNAPSHOT, String.class));

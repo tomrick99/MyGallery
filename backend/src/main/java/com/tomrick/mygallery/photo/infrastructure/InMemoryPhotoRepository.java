@@ -297,12 +297,20 @@ public class InMemoryPhotoRepository implements PhotoRepository, AdminPhotoRepos
     }
 
     @Override
-    public synchronized Optional<Photo> update(UUID id, AdminPhotoUpdate update) {
+    public synchronized Optional<Photo> update(UUID id, Optional<AdminPhotoUpdate> metadata,
+                                               Map<UUID, Boolean> changes) {
         for (int index = 0; index < photos.size(); index++) {
             Photo existing = photos.get(index);
             if (existing.id().equals(id)) {
-                Photo updated = updatedPhoto(existing, update);
-                photos.set(index, updated);
+                Photo updated = metadata.map(values -> updatedPhoto(existing, values)).orElse(existing);
+                synchronized (collections) {
+                    if (!changes.isEmpty()) {
+                        var ids = collections.list(false, null).stream().map(CollectionRepository.Collection::id).toList();
+                        if (!ids.containsAll(changes.keySet())) throw new CollectionRepository.Missing();
+                        changes.forEach((collection, add) -> collections.changeMembers(collection, Set.of(id), add));
+                    }
+                    photos.set(index, updated);
+                }
                 return Optional.of(updated);
             }
         }

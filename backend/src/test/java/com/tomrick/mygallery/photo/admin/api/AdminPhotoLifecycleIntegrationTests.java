@@ -492,6 +492,41 @@ class AdminPhotoLifecycleIntegrationTests {
                 .andExpect(jsonPath("$.photos[*].id", not(hasItem(id))));
     }
 
+    @Test
+    void editorAppliesOnlyMembershipChangesAndRejectsStaleCollectionsAtomically() throws Exception {
+        var admin = adminCsrf();
+        var photo = UUID.fromString("10000000-0000-0000-0000-000000000102");
+        var before = adminPhotoRepository.findById(photo);
+        var mono = "30000000-0000-0000-0000-000000000001";
+        var path = "/api/v1/admin/photos/" + photo;
+        var payload = """
+                {"takenAt":"2000-01-01","visibility":"PRIVATE","featured":false,"membershipsOnly":true,
+                 "collectionChanges":{"%s":true}}
+                """.formatted(mono);
+        mockMvc.perform(put(path).session(admin.session()).contentType(MediaType.APPLICATION_JSON).content(payload))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(put(path).session(admin.session()).header(admin.headerName(), admin.token())
+                        .contentType(MediaType.APPLICATION_JSON).content(payload))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/collections/monochrome"))
+                .andExpect(jsonPath("$.photos[*].id", hasItem(photo.toString())));
+        assertEquals(before, adminPhotoRepository.findById(photo));
+        var remove = payload.replace(mono + "\":true", mono + "\":false");
+        var stale = remove.replace("true,", "false,").replace("false}}", "false,\"" + UUID.randomUUID() + "\":true}}");
+        mockMvc.perform(put(path).session(admin.session()).header(admin.headerName(), admin.token())
+                        .contentType(MediaType.APPLICATION_JSON).content(stale))
+                .andExpect(status().isConflict());
+        assertEquals(before, adminPhotoRepository.findById(photo));
+        mockMvc.perform(get("/api/v1/collections/monochrome"))
+                .andExpect(jsonPath("$.photos[*].id", hasItem(photo.toString())));
+        mockMvc.perform(put(path).session(admin.session()).header(admin.headerName(), admin.token())
+                        .contentType(MediaType.APPLICATION_JSON).content(remove))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/collections/monochrome"))
+                .andExpect(jsonPath("$.photos[*].id", not(hasItem(photo.toString()))));
+        assertEquals(before, adminPhotoRepository.findById(photo));
+    }
+
     private CsrfSession adminCsrf() throws Exception {
         MockHttpSession session = adminSession();
         return csrfSession(mockMvc.perform(get("/api/v1/admin/csrf").session(session))
