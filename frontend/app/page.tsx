@@ -1,4 +1,5 @@
 import { connection } from "next/server";
+import Navigation from "@/components/Navigation/Navigation";
 import Hero from "@/components/Hero/Hero";
 import PhotoStreamSection from "@/components/PhotoStream/PhotoStreamSection";
 import ArchiveSection from "@/components/Archive/ArchiveSection";
@@ -24,6 +25,7 @@ export default async function HomePage() {
 
   return (
     <main>
+      <Navigation />
       <LightboxProvider photos={featuredPhotos}>
         <Hero featuredPhotos={featuredPhotos} />
         <PhotoStreamSection photos={featuredPhotos} />

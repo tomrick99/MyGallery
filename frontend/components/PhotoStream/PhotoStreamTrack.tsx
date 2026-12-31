@@ -9,18 +9,9 @@ import styles from "./PhotoStream.module.css";
  *
  * Renders the photo figures. The list is duplicated once (A B C D A B C D)
  * so the client shell can loop seamlessly; the duplicate copy is
- * aria-hidden with empty alts. Size variants follow a small stable pattern
- * keyed by orientation + index — no nth-child hacks.
+ * aria-hidden with empty alts. Each frame reserves its original proportions
+ * before the image loads, independently of the caption below it.
  */
-
-const LANDSCAPE_VARIANTS = ["wide", "medium"] as const;
-
-type Variant = "wide" | "medium" | "portrait";
-
-function variantFor(photo: PhotoSummary, index: number): Variant {
-  if (photo.orientation === "portrait") return "portrait";
-  return LANDSCAPE_VARIANTS[index % LANDSCAPE_VARIANTS.length];
-}
 
 export default function PhotoStreamTrack({
   photos,
@@ -33,14 +24,14 @@ export default function PhotoStreamTrack({
     <>
       {items.map((photo, i) => {
         const duplicate = i >= photos.length;
-        const variant = variantFor(photo, i % photos.length);
         const alt = photoAltText(photo);
         const caption = photoCaptionText(photo);
 
         return (
           <figure
             key={`${photo.id}-${i}`}
-            className={`${styles.item} ${styles[variant]}`}
+            className={styles.item}
+            style={{ width: `calc(var(--frame-height) * ${photo.aspectRatio})` }}
             aria-hidden={duplicate || undefined}
             data-loop-start={i === photos.length ? "" : undefined}
           >
@@ -50,13 +41,14 @@ export default function PhotoStreamTrack({
                 alt={duplicate ? "" : alt}
                 fill
                 unoptimized
-                sizes="(max-width: 860px) 78vw, 32vw"
                 loading={i < 3 ? "eager" : "lazy"}
                 className={styles.image}
               />
               <PhotoLightboxTrigger photo={photo} duplicate={duplicate} />
             </div>
-            <figcaption className={styles.caption}>{caption}</figcaption>
+            <figcaption className={styles.caption}>
+              {caption === String(photo.year) ? caption : `${caption} · ${photo.year}`}
+            </figcaption>
           </figure>
         );
       })}

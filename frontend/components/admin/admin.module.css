@@ -121,7 +121,7 @@
   gap: 24px;
   flex-wrap: wrap;
   padding-bottom: 32px;
-  margin-bottom: 40px;
+  margin-bottom: 24px;
   border-bottom: 1px solid var(--color-rule, #d9d5cc);
 }
 
@@ -191,8 +191,8 @@
   transition: transform 0.8s var(--ease-editorial);
 }
 
-.card:hover .cardImage {
-  transform: scale(1.03);
+@media (hover: hover) and (pointer: fine) {
+  .card:hover .cardImage { transform: scale(1.03); }
 }
 
 .card:focus-visible {
@@ -266,10 +266,21 @@
 
 /* ---------- modal ---------- */
 
-.modalBackdrop {
+.modalBackdrop::backdrop { background: transparent; }
+
+.modalBackdrop[open] {
   position: fixed;
   inset: 0;
-  z-index: 60;
+  margin: 0;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  max-height: none;
+  max-width: none;
+  color: inherit;
+  border: 0;
+  outline: none;
+  overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -280,7 +291,8 @@
 
 .modal {
   width: min(520px, 100%);
-  max-height: 90vh;
+  max-height: 100%;
+  overscroll-behavior: contain;
   overflow-y: auto;
   background: var(--color-background);
   padding: 32px;
@@ -490,8 +502,7 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
-  max-height: 46vh;
-  overflow-y: auto;
+  min-width: 0;
 }
 
 .queueItem {
@@ -625,7 +636,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .modalBackdrop,
+  .modalBackdrop[open],
   .cardImage,
   .primaryButton,
   .ghostButton,
@@ -640,3 +651,128 @@
 .musicForm input { max-width: 100%; }
 .musicRow { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .6rem 0; border-bottom: 1px solid #ccc; }
 .musicRow div { flex: 1 1 10rem; overflow-wrap: anywhere; }
+
+.filters {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-bottom: 24px;
+}
+
+.filters > *, .input, .textarea, .fileInput, .field, .grid > *, .editorFields {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.adminNav, .toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 18px;
+}
+
+.adminNav .ghostButton, .textButton {
+  font: inherit;
+  font-size: 13px;
+  letter-spacing: .02em;
+  text-transform: none;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  padding: 10px 0;
+  cursor: pointer;
+}
+
+.textButton:hover, .adminNav .ghostButton:hover, .textButton[aria-pressed=true] {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.toolbar { margin-bottom: 22px; }
+.toolbar .input { flex: 1; max-width: 24rem; margin-right: auto; }
+.storage, .selection {
+  font-size: 12px;
+  color: var(--color-muted);
+}
+
+.storage { margin-top: 32px; line-height: 2; }
+.storage summary { cursor: pointer; width: fit-content; }
+
+.selection {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 10px 0;
+  margin-top: -12px;
+  border-bottom: 1px solid var(--color-rule, #d9d5cc);
+  margin-bottom: 18px;
+}
+
+.card[aria-pressed] .cardFrame { position: relative; }
+.checkmark {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 1;
+  width: 22px;
+  height: 22px;
+  background: var(--color-background);
+  border: 1px solid var(--color-text);
+  border-radius: 50%;
+}
+
+.card[aria-pressed=true] .checkmark {
+  background: var(--color-text);
+  box-shadow: inset 0 0 0 3px var(--color-background);
+}
+.card[aria-pressed=true] .cardFrame { outline: 2px solid currentColor; outline-offset: 3px; }
+.card { width: 100%; overflow-wrap: anywhere; }
+.cardFrame { width: 100%; }
+.covers { padding: 12px; min-width: 0; border: 1px solid var(--color-rule, #d9d5cc); }
+.cover { display: grid; gap: 6px; cursor: pointer; margin-top: 12px; }
+.cover img { object-fit: contain; }
+.cover:has(:checked) { outline: 1px solid var(--color-text); outline-offset: 2px; }
+.editorActions { flex-wrap: wrap; }
+.exif { grid-column: 1 / -1; font-size: 12px; }
+.exif input { width: 100%; }
+.exif summary { cursor: pointer; padding: 4px 0; }
+.exifFields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 8px 0; }
+.memberships { display: flex; flex-wrap: wrap; gap: 0 18px; border: 0; min-width: 0; }
+.memberships label { overflow-wrap: anywhere; cursor: pointer; padding: 10px 0; }
+.exif .editorFields { margin-top: 12px; }
+
+@media (max-width: 860px) {
+  .filters, .exifFields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .queueInputs { grid-template-columns: minmax(0, 1fr); }
+  .queueItem { grid-template-columns: 72px minmax(0, 1fr); gap: 10px; }
+  .queueSide { grid-column: 1 / -1; flex-direction: row; justify-content: space-between; }
+  .modalBackdrop[open] {
+    padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+      max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    animation: none;
+  }
+  .modal { padding: 18px; }
+  .editorImage { max-height: 24dvh; object-fit: contain; }
+  .editorPreview { align-items: center; }
+  .dashboardHeader { gap: 14px; padding-bottom: 18px; margin-bottom: 16px; }
+  .adminNav { gap: 4px 16px; }
+  .toolbar { gap: 12px; margin-bottom: 18px; }
+  .adminNav .primaryButton { padding: 10px 12px; }
+  .toolbar .input { max-width: none; width: 0; }
+  .checkboxField, .queueRemove, .textButton, .adminNav a, .adminNav button, .editorActions button {
+    min-height: 44px;
+  }
+  .checkboxField input { width: 18px; height: 18px; flex: none; }
+  .input[type=date] { min-height: 44px; width: 100%; }
+  .dialogActions, .pagination { gap: 8px; flex-wrap: wrap; }
+  .editorActions, .editor, .uploadForm { gap: 16px; }
+  .editorActions button, .dialogActions button, .pagination button { padding: 10px 12px; }
+  .uploadCommon { grid-template-columns: auto minmax(0, 1fr); gap: 10px 20px; }
+  .uploadCommon > :first-child { grid-column: 1 / -1; }
+  .fileInput { width: 100%; }
+  .exif summary { padding: 10px 0; }
+  .editor { grid-template-columns: minmax(0, 1fr); }
+  .card { color: var(--color-text); }
+  .input, .textarea { font-size: 16px; }
+}

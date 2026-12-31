@@ -13,6 +13,10 @@ import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.UUID;
+import java.util.List;
+import com.tomrick.mygallery.photo.admin.domain.BatchEdit;
+import com.tomrick.mygallery.photo.admin.domain.PhotoFilter;
+import com.tomrick.mygallery.photo.admin.domain.UploadInfo;
 
 @Service
 public class AdminPhotoService {
@@ -27,9 +31,18 @@ public class AdminPhotoService {
         this.adminPhotoRepository = adminPhotoRepository;
     }
 
-    public AdminPhotoPageResponse findPage(int page, int size) {
+    public void editBatch(BatchEdit edit) {
+        adminPhotoRepository.editBatch(edit);
+    }
+
+    public List<UploadInfo> inventory() {
+        return adminPhotoRepository.inventory();
+    }
+
+    public AdminPhotoPageResponse findPage(int page, int size, PhotoFilter filter) {
+        if (filter.q().length() > 120 || page > 1_000_000) throw new InvalidAdminPhotoFilterException();
         validatePage(page, size);
-        AdminPhotoPage result = adminPhotoRepository.findPage(page, size);
+        AdminPhotoPage result = adminPhotoRepository.findPage(page, size, filter);
         long totalPages = result.totalElements() == 0
                 ? 0
                 : ((result.totalElements() - 1) / size) + 1;
@@ -65,7 +78,8 @@ public class AdminPhotoService {
                 request.description()
         );
 
-        return adminPhotoRepository.update(id, update)
+        return adminPhotoRepository.update(id, request.membershipsOnly()
+                        ? java.util.Optional.empty() : java.util.Optional.of(update), request.collectionChanges())
                 .map(AdminPhotoService::toResponse)
                 .orElseThrow(AdminPhotoNotFoundException::new);
     }
@@ -100,6 +114,7 @@ public class AdminPhotoService {
                 formatDecimal(photo.focalLength(), "", " mm"),
                 formatDecimal(photo.aperture(), "f/", ""),
                 formatShutterSpeed(photo.shutterSpeed()),
+                photo.shutterSpeed(),
                 photo.iso(),
                 photo.description()
         );

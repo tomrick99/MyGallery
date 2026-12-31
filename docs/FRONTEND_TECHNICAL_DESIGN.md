@@ -384,10 +384,10 @@ export interface PhotoPage {
 |------|-----------|------|
 | Timeline Archive | `contain` 语义（即：容器按 `aspectRatio` 生成，图片完整填充） | 尊重原始构图，不裁切 |
 | Lightbox | 完整显示，最大高度约束 | 摄影作品必须看全 |
-| Hero | 允许 `cover` 艺术裁切 | Hero 是视觉位，可为构图服务 |
-| Photo Stream | 允许容器定高 + `cover` | 轨道需要统一节奏感 |
+| Hero | 手机横屏使用 `contain`，最高 `64svh`，其余布局使用 `cover` | 矮屏横向浏览时保留完整构图 |
+| Photo Stream | 统一展示区高度 H，宽度为 `H × min(aspectRatio, 0.9)`，`contain` 居中 | 宽度上限为 2:3 竖幅宽度的 1.35 倍。保留完整构图，图注从同一高度开始并自然换行 |
 
-**Archive 不裁切的实现方式：** 容器宽度由布局变体决定，容器高度 = 宽度 ÷ `aspectRatio`，图片 `width/height: 100%` 自然填满——没有裁切，也没有留白边。
+首页时间归档沿用 §10 的五种卡片宽度和偏移。桌面竖幅照片在原卡片内按比例限高，卡片宽度和换行位置由原布局决定。
 
 ### 9.4 图片保护对齐 PRD
 
@@ -397,43 +397,27 @@ export interface PhotoPage {
 
 ---
 
-## 10. Timeline Layout Strategy
+## 10. Memory Canvas（记忆画布）
 
-### 10.1 问题
+Memory Canvas 是首页 **Archive by Time** 的内部视觉设计名称。前台沿用原有标题、导航和 `/#archive` 锚点。以时间为阅读线索，沿用 V1.2.1 的自然换行和错位留白。
 
-Prototype 用 `archive-card--0/1/2/3` 序号循环 + margin 偏移实现杂志感，本质是改良版 `nth-child`——照片数量变化时节奏不可控，也无法感知横竖图。
+### 10.1 桌面布局
 
-### 10.2 Layout Variant 系统
+`ArchiveMonth` 按接口返回的月份内顺序直接渲染照片。原有 `lib/photos/layoutVariant.ts` 中的 `assignArchiveVariants` 根据照片在当月的位置、方向和前一张的样式决定宽度与偏移。浏览器使用 Flexbox 自然换行，图距和行距为 `clamp(28px, 4vw, 64px)`。月份标题下方留 `5vh`，月末留 `12vh`。
 
-定义 5 个显式变体，每个变体是一组宽度 + 偏移规则：
+| 样式 | 宽度 | 偏移与用途 |
+| --- | --- | --- |
+| `feature` | `min(52vw, 700px)` | 每月第一张 |
+| `wide` | `min(46vw, 620px)` | 横幅 |
+| `portrait` | `min(24vw, 340px)` | 竖幅，下移 `12vh` |
+| `medium` | `min(30vw, 430px)` | 每第四张或方形，靠右上移 `4vh` |
+| `offset` | `min(36vw, 480px)` | 相邻样式重复时使用，下移 `6vh` |
 
-| Variant | 宽度（Desktop） | 偏移 | 适用 |
-|---------|----------------|------|------|
-| `feature` | `min(52vw, 700px)` | 无 | 每月第一张或横图主打 |
-| `wide` | `min(46vw, 620px)` | 无 | 横图 |
-| `portrait` | `min(24vw, 340px)` | `margin-top: +12vh` | 竖图，下沉错位 |
-| `medium` | `min(30vw, 430px)` | `margin-top: -4vh; margin-left: auto` | 通用，右对齐上浮 |
-| `offset` | `min(36vw, 480px)` | `margin-top: +6vh` | 打破节奏用 |
+宽度至少 861px 时，竖幅照片及图注在卡片内居中，宽度上限为 `80svh × aspectRatio`。保留原始构图和卡片占位。归档样式由首页网格限定，作品集沿用既有布局。
 
-### 10.3 分配算法（`lib/utils/layoutVariant.ts`）
+### 10.2 手机布局
 
-在服务端为每个月的照片数组分配变体，规则：
-
-1. 第一张 → `feature`（若当月仅一张，同样 `feature`，呼应 PRD 的 Empty Collection 规则）
-2. 其余按 `orientation` 初选：`landscape → wide`、`portrait → portrait`、`square → medium`
-3. 相邻两张同变体时，后者降级为 `offset`，保证节奏变化
-4. 每 4 张注入一个 `medium`（右对齐上浮），形成非对称锚点
-
-**输出是纯数据：**
-
-```typescript
-interface LayoutAssignment {
-  photo: PhotoSummary;
-  variant: "feature" | "wide" | "portrait" | "medium" | "offset";
-}
-```
-
-**可维护性：** 变体语义化、与 CSS 类一一对应（`PhotoCard.module.css` 中 `.feature / .wide / .portrait / .medium / .offset`）；调整视觉只需改变体表或算法常量，不碰组件结构。Mobile 下所有变体统一塌缩为全宽纵向流（见 §14）。
+竖屏沿用全宽单列。触控横屏且高度不超过 540 CSS 像素时，按时间顺序连续排入左右两列。照片最高 `68svh`，图距 `clamp(14px, 2.5vw, 24px)`。封面最高 `64svh`。左右页边距考虑 Safari 安全区。
 
 ---
 
@@ -479,7 +463,7 @@ Server PhotoCard 不能绑定 `onClick`、不能使用 Client Context，因此�
 
 ```text
 PhotoCard (Server)
-   │  渲染 image / caption / metadata，hover 放大纯 CSS
+   │  渲染 image / caption / metadata，悬停时保留完整构图
    │
    └── PhotoLightboxTrigger ("use client")
              │  props：可序列化的最小数据（listPhotos 的 id 集 + 当前 index，
@@ -580,9 +564,9 @@ tokens 直接继承 Prototype 已验证的色板与动效曲线。
 
 | 名称 | 范围 | 策略 |
 |------|------|------|
-| Mobile | `< 768px` | Vertical Editorial：所有布局变体塌缩为全宽纵向流，图片保持原 aspect ratio |
-| Tablet | `768px – 1024px` | Floating 布局保留，变体宽度按 vw 自然收缩，偏移量减半 |
-| Desktop | `> 1024px` | 完整 Floating Editorial Layout |
+| 手机横屏 | 触控横屏且高度 ≤ 540px | 归档双列，优先于下方宽度规则 |
+| 窄屏 | 宽度 ≤ 860px | 归档全宽单列 |
+| 桌面 | 宽度 ≥ 861px | Memory Canvas 自然换行与错位布局 |
 
 ### 14.2 要点
 
@@ -661,7 +645,7 @@ tokens 直接继承 Prototype 已验证的色板与动效曲线。
 | Hero typography（超大衬线、RICK 错位缩进） | tokens + Hero.module.css 直接复刻 |
 | 色彩系统（米白 bg / 三级墨色 / 细分隔线） | 已进入 globals.css tokens |
 | 动效曲线 `cubic-bezier(.22,.61,.36,1)` + 1s 时长 | token `--ease-out` |
-| hover scale 1.045 + 兄弟降 opacity | PhotoCard / Stream 的 CSS |
+| 照片悬停 | 首页归档保持原尺寸，Selected Frames 降低其他照片的不透明度 |
 | Photo Stream 漂移节奏（≤0.5px/帧、2.5s 恢复） | §11 交互参数 |
 | Archive 错位编辑思想 | 抽象为 §10 Layout Variant 系统 |
 | 图片轻饱和处理 `saturate(.92) contrast(1.02)` | PhotoCard 基础样式 |

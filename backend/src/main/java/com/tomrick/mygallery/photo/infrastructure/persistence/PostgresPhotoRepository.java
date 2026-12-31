@@ -45,6 +45,12 @@ public class PostgresPhotoRepository implements PhotoRepository {
                 .map(this::toDomain);
     }
 
+    @Override
+    public List<Photo> findPublicByIds(java.util.Set<UUID> ids) {
+        return entityRepository.findByVisibilityAndIdIn(PhotoVisibility.PUBLIC, ids)
+                .stream().map(this::toDomain).toList();
+    }
+
     private Photo toDomain(PhotoEntity entity) {
         PhotoImageUrls urls = imageUrlResolver.resolve(entity.getCloudinaryPublicId());
 

@@ -14,6 +14,9 @@ import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
 import java.util.List;
+import com.tomrick.mygallery.photo.admin.domain.BatchEdit;
+import com.tomrick.mygallery.photo.admin.domain.PhotoFilter;
+import com.tomrick.mygallery.photo.admin.domain.UploadInfo;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -92,7 +95,7 @@ class AdminPhotoCreationServiceTests {
                 null,
                 null,
                 null,
-                null
+                null, null, null, null
         );
     }
 
@@ -146,7 +149,13 @@ class AdminPhotoCreationServiceTests {
         private int createCount;
 
         @Override
-        public AdminPhotoPage findPage(int page, int size) {
+        public void editBatch(BatchEdit edit) { throw new UnsupportedOperationException(); }
+
+        @Override
+        public List<UploadInfo> inventory() { throw new UnsupportedOperationException(); }
+
+        @Override
+        public AdminPhotoPage findPage(int page, int size, PhotoFilter filter) {
             throw new UnsupportedOperationException();
         }
 
@@ -167,7 +176,7 @@ class AdminPhotoCreationServiceTests {
         }
 
         @Override
-        public Optional<Photo> update(UUID id, AdminPhotoUpdate update) {
+        public Optional<Photo> update(UUID id, Optional<AdminPhotoUpdate> update, java.util.Map<UUID, Boolean> changes) {
             throw new UnsupportedOperationException();
         }
 

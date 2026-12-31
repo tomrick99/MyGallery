@@ -2,7 +2,8 @@
 
 import Image from "next/image";
 import { useState, type FormEvent } from "react";
-import type { AdminPhoto } from "@/types/admin";
+import CollectionChoices from "./CollectionChoices";
+import type { AdminCollection, AdminPhoto } from "@/types/admin";
 import { AdminApiError, updatePhoto } from "@/lib/api/admin-client";
 import { photoAltText, photoCaptionText } from "@/lib/photos/display";
 import { describeAdminError } from "./errors";
@@ -24,16 +25,19 @@ import styles from "./admin.module.css";
  * featured=true + PRIVATE is valid.
  */
 export default function AdminPhotoEditor({
-  photo,
+  photo, collections,
   onClose,
   onSaved,
   onDeleteRequest,
 }: {
   photo: AdminPhoto;
+  collections: AdminCollection[];
   onClose: () => void;
   onSaved: () => void;
   onDeleteRequest: (photo: AdminPhoto) => void;
 }) {
+  const [original] = useState(() => collections.filter(c => c.photoIds.includes(photo.id)).map(c => c.id));
+  const [collectionIds, setCollectionIds] = useState(original);
   const [values, setValues] = useState(() => metadataValuesFromPhoto(photo));
   const [errors, setErrors] = useState<MetadataErrors>({});
   const [busy, setBusy] = useState(false);
@@ -55,7 +59,16 @@ export default function AdminPhotoEditor({
     setBusy(true);
     setError(null);
     try {
-      await updatePhoto(photo.id, buildMetadataPayload(values));
+      const collectionChanges: Record<string, boolean> = {};
+      for (const id of new Set([...original, ...collectionIds])) {
+        if (original.includes(id) !== collectionIds.includes(id)) collectionChanges[id] = collectionIds.includes(id);
+      }
+      const initial = metadataValuesFromPhoto(photo);
+      const membershipsOnly = (Object.keys(initial) as (keyof typeof initial)[])
+        .every(key => initial[key] === values[key]);
+      if (!membershipsOnly || Object.keys(collectionChanges).length) {
+        await updatePhoto(photo.id, { ...buildMetadataPayload(values), collectionChanges, membershipsOnly });
+      }
       onSaved();
     } catch (err) {
       if (err instanceof AdminApiError && err.fieldErrors) {
@@ -116,29 +129,37 @@ export default function AdminPhotoEditor({
             </Field>
           </div>
 
-          <Field label="Camera" error={errors.camera}>
-            <TextInput value={values.camera} onChange={set("camera")} maxLength={150} />
-          </Field>
-          <Field label="Lens" error={errors.lens}>
-            <TextInput value={values.lens} onChange={set("lens")} maxLength={200} />
-          </Field>
+          <CollectionChoices collections={collections} selected={collectionIds}
+            onChange={setCollectionIds} disabled={busy} />
 
-          <div className={styles.inlineFields}>
-            <Field label="Focal Length (mm)" error={errors.focalLengthMm}>
-              <TextInput inputMode="decimal" value={values.focalLengthMm} onChange={set("focalLengthMm")} placeholder="35" />
-            </Field>
-            <Field label="Aperture" error={errors.aperture}>
-              <TextInput inputMode="decimal" value={values.aperture} onChange={set("aperture")} placeholder="2.8" />
-            </Field>
-          </div>
-          <div className={styles.inlineFields}>
-            <Field label="Shutter (s)" error={errors.shutterSpeedSeconds}>
-              <TextInput inputMode="decimal" value={values.shutterSpeedSeconds} onChange={set("shutterSpeedSeconds")} placeholder="0.004" />
-            </Field>
-            <Field label="ISO" error={errors.iso}>
-              <TextInput inputMode="numeric" value={values.iso} onChange={set("iso")} placeholder="400" />
-            </Field>
-          </div>
+          <details className={styles.exif}>
+            <summary>Camera &amp; EXIF</summary>
+            <div className={styles.editorFields}>
+              <Field label="Camera" error={errors.camera}>
+                <TextInput value={values.camera} onChange={set("camera")} maxLength={150} />
+              </Field>
+              <Field label="Lens" error={errors.lens}>
+                <TextInput value={values.lens} onChange={set("lens")} maxLength={200} />
+              </Field>
+
+              <div className={styles.inlineFields}>
+                <Field label="Focal Length (mm)" error={errors.focalLengthMm}>
+                  <TextInput inputMode="decimal" value={values.focalLengthMm} onChange={set("focalLengthMm")} placeholder="35" />
+                </Field>
+                <Field label="Aperture" error={errors.aperture}>
+                  <TextInput inputMode="decimal" value={values.aperture} onChange={set("aperture")} placeholder="2.8" />
+                </Field>
+              </div>
+              <div className={styles.inlineFields}>
+                <Field label="Shutter (s)" error={errors.shutterSpeedSeconds}>
+                  <TextInput inputMode="decimal" value={values.shutterSpeedSeconds} onChange={set("shutterSpeedSeconds")} placeholder="0.004" />
+                </Field>
+                <Field label="ISO" error={errors.iso}>
+                  <TextInput inputMode="numeric" value={values.iso} onChange={set("iso")} placeholder="400" />
+                </Field>
+              </div>
+            </div>
+          </details>
 
           <Field label="Description" error={errors.description}>
             <TextArea rows={4} value={values.description} onChange={set("description")} maxLength={5000} />

@@ -7,7 +7,8 @@ export interface Song {
 }
 
 export async function dailySong(current: string | null, previous: string | null, older: string | null, signal: AbortSignal): Promise<Song | null> {
-  const origin = process.env.NEXT_PUBLIC_ADMIN_API_BASE_URL;
+  const setting = process.env.NEXT_PUBLIC_ADMIN_API_BASE_URL;
+  const origin = setting === "same-origin" ? window.location.origin : setting;
   if (!origin) return null;
   const endpoint = new URL("/api/v1/music/daily", origin);
   if (current) endpoint.searchParams.set("current", current);

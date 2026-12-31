@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import styles from "./admin.module.css";
 
 /**
@@ -21,43 +21,44 @@ export default function AdminModal({
   children: ReactNode;
   wide?: boolean;
 }) {
-  const dialogRef = useRef<HTMLDivElement>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
 
-  useEffect(() => {
-    const previouslyFocused =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null;
-    dialogRef.current?.focus();
-
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !busy) onClose();
-    };
-    document.addEventListener("keydown", onKeyDown);
+  // Keep focus and scroll ownership stable while upload progress or busy state changes.
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current!;
+    const trigger = document.activeElement;
+    const root = document.documentElement;
+    const oldOverflow = root.style.overflow;
+    const oldGutter = root.style.scrollbarGutter;
+    if (window.innerWidth > root.clientWidth) root.style.scrollbarGutter = "stable";
+    root.style.overflow = "hidden";
+    dialog.showModal();
+    dialog.focus({ preventScroll: true });
     return () => {
-      document.removeEventListener("keydown", onKeyDown);
-      previouslyFocused?.focus();
+      dialog.close();
+      root.style.overflow = oldOverflow;
+      root.style.scrollbarGutter = oldGutter;
+      if (trigger instanceof HTMLElement) trigger.focus({ preventScroll: true });
     };
-  }, [onClose, busy]);
+  }, []);
 
   return (
-    <div
+    <dialog
+      ref={dialogRef}
+      role="dialog"
+      aria-label={label}
       className={styles.modalBackdrop}
-      onClick={() => {
+      onCancel={event => {
+        event.preventDefault();
         if (!busy) onClose();
       }}
+      onClick={event => {
+        if (event.target === event.currentTarget && !busy) onClose();
+      }}
     >
-      <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-label={label}
-        tabIndex={-1}
-        className={`${styles.modal} ${wide ? styles.modalWide : ""}`}
-        onClick={(event) => event.stopPropagation()}
-      >
+      <div className={`${styles.modal} ${wide ? styles.modalWide : ""}`}>
         {children}
       </div>
-    </div>
+    </dialog>
   );
 }

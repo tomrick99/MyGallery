@@ -33,6 +33,11 @@ import java.util.List;
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class AdminPhotoExceptionHandler {
 
+    @ExceptionHandler(com.tomrick.mygallery.collection.CollectionRepository.Missing.class)
+    public ResponseEntity<AdminPhotoErrorResponse> handleMissingCollection() {
+        return error(HttpStatus.CONFLICT, "COLLECTION_MISSING", "Collection no longer exists", List.of());
+    }
+
     @ExceptionHandler(AdminPhotoNotFoundException.class)
     public ResponseEntity<AdminPhotoErrorResponse> handleNotFound() {
         return error(HttpStatus.NOT_FOUND, "PHOTO_NOT_FOUND", "Photo not found", List.of());
@@ -40,7 +45,7 @@ public class AdminPhotoExceptionHandler {
 
     @ExceptionHandler(InvalidAdminPhotoFilterException.class)
     public ResponseEntity<AdminPhotoErrorResponse> handleInvalidFilter() {
-        return error(HttpStatus.BAD_REQUEST, "INVALID_FILTER", "Invalid pagination", List.of());
+        return error(HttpStatus.BAD_REQUEST, "INVALID_FILTER", "Invalid photo filters or pagination", List.of());
     }
 
     @ExceptionHandler(InvalidUploadDeclarationException.class)
@@ -148,7 +153,7 @@ public class AdminPhotoExceptionHandler {
         return error(
                 HttpStatus.BAD_REQUEST,
                 paginationParameter ? "INVALID_FILTER" : "VALIDATION_FAILED",
-                paginationParameter ? "Invalid pagination" : "Request validation failed",
+                paginationParameter ? "Invalid photo filters or pagination" : "Request validation failed",
                 List.of()
         );
     }

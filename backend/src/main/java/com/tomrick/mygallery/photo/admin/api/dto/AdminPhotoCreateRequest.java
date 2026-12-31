@@ -9,6 +9,9 @@ import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Set;
+import java.util.UUID;
+import jakarta.validation.constraints.Pattern;
 
 public record AdminPhotoCreateRequest(
         @NotBlank @Size(max = 255) String cloudinaryPublicId,
@@ -23,10 +26,14 @@ public record AdminPhotoCreateRequest(
         @Positive BigDecimal aperture,
         @Positive BigDecimal shutterSpeedSeconds,
         @Positive Integer iso,
-        @Size(max = 5000) String description
+        @Size(max = 5000) String description,
+        @Pattern(regexp="[0-9a-f]{64}") String fileHash,
+        @Pattern(regexp="[0-9a-f]{16}") String visualHash,
+        @Size(max=100) Set<@NotNull UUID> collectionIds
 ) {
 
     public AdminPhotoCreateRequest {
+        if (collectionIds == null) collectionIds = Set.of();
         cloudinaryPublicId = trim(cloudinaryPublicId);
         title = normalizeOptional(title);
         location = normalizeOptional(location);

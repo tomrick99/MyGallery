@@ -2,7 +2,7 @@
 
 **Version:** 0.1  
 **Status:** Draft  
-**Scope:** V1 Photo domain; V1.2 music additions are recorded in §13
+**Scope:** V1 Photo domain, V1.2 music (§13) and V1.3 collections (§14)
 
 ---
 
@@ -439,4 +439,10 @@ Future tags/categories, if approved by product requirements, require their own m
 
 V1.2 extends the Photo-only V1 model with music metadata and one administrator-controlled daily override. Flyway V3 creates `music_tracks(id UUID, title VARCHAR(160), artist VARCHAR(160), enabled BOOLEAN, ready BOOLEAN)`. The database check constraint prevents incomplete tracks from being enabled. Flyway V4 creates `daily_soundtrack(play_date DATE PRIMARY KEY, track_id UUID REFERENCES music_tracks ON DELETE CASCADE)`. The date is UTC and at most one global override is stored per day.
 
-Per-visitor assignments are derived from request parameters and the visitor's local storage. No visitor, browser, or assignment-history rows are persisted. In the local `memory` profile, tracks and overrides exist only for the lifetime of the backend process. PostgreSQL migrations/query behavior still needs verification against a real PostgreSQL database.
+Per-visitor assignments are derived from request parameters and the visitor's local storage. No visitor, browser, or assignment-history rows are persisted. In the local `memory` profile, tracks and overrides exist only for the lifetime of the backend process. For the isolated PostgreSQL verification history see the [changelog](CHANGELOG.md).
+
+## 14. V1.3 collections and upload information
+
+A photograph can appear in multiple curated exhibitions without duplicating an asset. Flyway V5 adds `collections` and the `collection_photos` junction. Its composite key prevents duplicate membership. A partial unique index permits at most one marked cover per collection. Only membership rows cascade when a collection is deleted. The published Monochrome seed contains no photographs.
+
+V6 adds `photo_upload_info` keyed by photo ID. Verified bytes are authoritative for the corresponding original. Client file and visual hashes are optional hints available only to administrators. Existing photos without this row remain valid. The photo editor can send a bounded map of changed collection IDs to membership booleans with the existing update request. Omitted memberships stay unchanged. A membership-only save skips photo metadata writes. The admin response includes numeric shutter seconds to preserve the stored precision when other metadata changes. The public response remains unchanged. See the [V1.3 migration and API notes](V1.3.md).

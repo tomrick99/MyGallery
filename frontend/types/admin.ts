@@ -32,6 +32,7 @@ export interface AdminPhoto {
   aperture: string | null;
   /** Display-formatted, e.g. "1/250 s" or "2 s". */
   shutterSpeed: string | null;
+  shutterSpeedSeconds: number | null;
   iso: number | null;
   description: string | null;
 }
@@ -87,4 +88,30 @@ export interface PhotoMetadataInput {
 export interface CreatePhotoInput extends PhotoMetadataInput {
   /** Server-generated, signed public id — never user editable. */
   cloudinaryPublicId: string;
+  collectionIds: string[];
+  fileHash: string | null;
+  visualHash: string | null;
 }
+
+export interface CollectionInput {
+  name: string;
+  slug: string;
+  description: string | null;
+  sortOrder: number;
+  published: boolean;
+  coverPhotoId: string | null;
+}
+
+export interface AdminCollection extends CollectionInput {
+  id: string;
+  photoIds: string[];
+}
+
+export interface UploadInfo {
+  photoId: string;
+  verifiedBytes: number;
+  fileHash: string | null;
+  visualHash: string | null;
+}
+
+export type PhotoFilters = Partial<Record<"q" | "visibility" | "featured" | "collectionId", string>>;

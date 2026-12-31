@@ -67,17 +67,13 @@
   background: var(--color-rule, #d9d5cc);
 }
 
-/* ---------- floating grid ---------- */
+/* ---------- Memory Canvas: floating grid ---------- */
 
 .grid {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
   gap: clamp(28px, 4vw, 64px);
-}
-
-.card {
-  /* opacity intentionally static — hover affects only the photo's scale */
 }
 
 .frame {
@@ -89,7 +85,6 @@
   width: 100%;
   height: auto; /* preserve original composition — no crop */
   filter: saturate(0.92) contrast(1.02);
-  transition: transform 1s var(--ease-editorial);
 }
 
 .caption {
@@ -129,22 +124,6 @@
   margin-top: 6vh;
 }
 
-/* ---------- hover (desktop only, restrained) ---------- */
-
-@media (hover: hover) {
-  .grid .card:hover .image {
-    transform: scale(1.03);
-  }
-}
-
-/* ---------- reduced motion ---------- */
-
-@media (prefers-reduced-motion: reduce) {
-  .image {
-    transition: none;
-  }
-}
-
 /* ---------- mobile: stable vertical editorial ---------- */
 
 @media (max-width: 860px) {
@@ -166,5 +145,68 @@
 
   .card {
     margin-bottom: 4vh;
+  }
+}
+
+/* Keep the original flex slots and wrap points when a tall portrait shrinks. */
+@media (min-width: 861px) {
+  .grid .frame {
+    container-type: inline-size;
+  }
+
+  .grid .card[data-orientation="portrait"] :is(.frame, .caption) {
+    max-width: calc(80svh * var(--photo-ratio));
+    margin-inline: auto;
+    overflow-wrap: anywhere;
+  }
+
+  /* Some local sample files are taller than their metadata. */
+  .grid .image {
+    max-height: max(80svh, 100cqw);
+    object-fit: contain;
+  }
+}
+
+@media (orientation: landscape) and (pointer: coarse) and (max-height: 540px) {
+  .month {
+    margin-bottom: 9svh;
+  }
+
+  .monthLabel {
+    margin-bottom: 3.75svh;
+  }
+
+  .header,
+  .year {
+    padding-left: max(24px, env(safe-area-inset-left));
+    padding-right: max(24px, env(safe-area-inset-right));
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, max-content));
+    justify-content: center;
+    justify-items: center;
+    align-items: center;
+    gap: clamp(14px, 2.5vw, 24px);
+  }
+
+  .grid .card {
+    --photo-limit: 68svh;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    margin: 0;
+    width: calc(var(--photo-limit) * var(--photo-ratio));
+    max-width: 100%;
+  }
+
+  .grid .image {
+    max-height: var(--photo-limit);
+    object-fit: contain;
+  }
+
+  .grid .caption {
+    margin-top: 8px;
+    gap: 8px;
   }
 }
